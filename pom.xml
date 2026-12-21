@@ -32,7 +32,7 @@
                 <artifactId>exec-maven-plugin</artifactId>
                 <version>3.3.0</version>
                 <configuration>
-                    <mainClass>main.WebServer</mainClass>
+                    <mainClass>app.WebServer</mainClass>
                 </configuration>
             </plugin>
         </plugins>

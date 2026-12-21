@@ -1,10 +1,6 @@
 # Java Job Aggregator
 
-A Java-based job search assistant designed to aggregate and rank job postings from external jobs APIs. The initial version focuses on IT and tech-related roles such as software engineering, QA, data, DevOps, and internships, while its provider-based architecture can be extended to other industries later.
-
-## Current Scope and Future Expansion
-
-The current product mode returns IT and tech-related vacancies only. The search pipeline is not hardcoded to a single role or provider: providers supply postings, classifiers derive searchable attributes, and the service applies the active scope. A future version can support additional industries by extending the scope rules and user-facing filters rather than replacing the search architecture.
+A Java application that searches and ranks IT and tech vacancies from Adzuna and Jooble.
 
 ## Features
 
@@ -21,47 +17,20 @@ The current product mode returns IT and tech-related vacancies only. The search 
 
 ## How It Works
 
-1. The user enters a location and optionally a position in the web UI and submits a search.
-2. The browser sends a `GET /search?location=<city>&position=<position>` request to the local server; API clients may also send optional filter criteria.
-3. `AdzunaJobProvider` queries the Adzuna Jobs API with `where=<city>`; it includes `what=<position>` for a selected role, or Adzuna's `it-jobs` category for the broad `All IT / Tech Roles` search, and identifies returned postings with `source: "Adzuna"`.
-4. `JoobleJobProvider` queries the Jooble Jobs API when `JOOBLE_API_KEY` is configured; it uses selected role keywords or a broad IT/tech keyword query for `All IT / Tech Roles`, and identifies returned postings with `source: "Jooble"`.
-5. `JobSearchService` queries each provider independently, keeps successful results when another provider fails, and records safe warnings for the API response.
-6. The service identifies seniority and remote/hybrid/onsite work type, derives tags, keeps only postings matching the current IT/tech scope, filters position searches against title, description, and category, then sorts by relevance using role text, optional preferences, and an exact-city location bonus.
-7. Duplicate detection removes repeated postings with the same title, company, and location after sorting, retaining the highest-ranked occurrence.
-8. Jackson serializes response objects to JSON; the UI renders jobs as cards and displays any provider warnings in the status area.
+The browser sends a request to `/search`. The service collects results from the configured providers, classifies and filters IT vacancies, sorts them, and removes duplicates. If a provider fails, results from the others are returned with a warning.
 
 ## Architecture
 
-The project follows the **MVC** pattern with a simple `JobProvider` interface for data sources.
+Under `src/main/java/`:
 
-```
-src/main/java/
-├── main/
-│   ├── WebServer.java      — HTTP server (default port 8080), routes: / and /search
-│   └── AppConfig.java      — reads .env and environment configuration
-├── service/
-│   ├── JobSearchService.java — search business logic
-│   ├── JobSearchOutcome.java — service result containing jobs plus provider warnings
-│   ├── JobSearchCriteria.java — optional position/category/seniority/work-type/tag filters
-│   ├── JobSortOption.java — supported result ordering modes: relevance, newest, salary, and company
-│   ├── JobRelevanceScorer.java — calculates relevance score for result ordering
-│   ├── JobDuplicateDetector.java — removes repeated title/company/location results
-│   ├── JobSeniorityClassifier.java — derives internship/junior/mid/senior/lead level
-│   ├── JobWorkTypeClassifier.java — derives remote/hybrid/onsite work type
-│   ├── JobTechScopeClassifier.java — identifies IT/tech-related postings
-│   └── JobTagClassifier.java — collects derived searchable characteristics
-├── model/
-│   ├── AdzunaJobProvider.java — Adzuna API integration and response parsing
-│   ├── JoobleJobProvider.java — Jooble API integration and response parsing
-│   ├── JobProvider.java       — interface for job providers
-│   └── ProviderException.java — provider error type for safe API errors
-├── response/
-│   ├── ErrorResponse.java     — standard error JSON returned by API endpoints
-│   ├── JobSearchResponse.java — standard success JSON returned by /search
-│   └── JobSearchResult.java   — job item shape inside /search responses
-└── vo/
-    └── JobPosting.java     — job data object (title, company, city, url, website, source, description, category, seniority, workType, employmentType, employmentSchedule, techRelated, tags)
-```
+- `app/` — server entry point and configuration
+- `api/response/` — search and error response objects
+- `provider/` — job provider interface and API integrations
+- `search/` — search service, criteria, results, and sort options
+- `classification/`, `ranking/`, `deduplication/` — job classification, scoring, and duplicate removal
+- `domain/` — job posting model
+
+The web interface is in `src/main/resources/view/`.
 
 ## Adding a Job Provider
 
@@ -104,7 +73,7 @@ Real environment variables can still override values from `.env` when needed.
 mvn compile
 
 # Run the web server
-mvn exec:java -Dexec.mainClass=main.WebServer
+mvn exec:java
 ```
 
 The server starts at `http://localhost:8080` by default and opens in your default browser automatically.
@@ -118,7 +87,7 @@ GET /search?location={city}&position={job_title_or_keyword}&category={category}&
 | Parameter  | Description                          | Example       |
 |------------|--------------------------------------|---------------|
 | `location` | City or region to search jobs in     | `Dallas`      |
-| `position` | Optional job title or keyword; omitted to search all jobs in the location | `data analyst` |
+| `position` | Optional job title or keyword; omitted for a broad IT/tech search | `data analyst` |
 | `category` | Optional provider category text | `IT Jobs` |
 | `seniority` | Optional derived level: `internship`, `junior`, `mid`, `senior`, or `lead` | `junior` |
 | `preferredSeniority` | Optional preferred level used to rank matching jobs without filtering other levels out | `junior` |
@@ -158,28 +127,7 @@ Returns a standard JSON response object:
 
 Frontend code should read jobs from `response.jobs`.
 
-If one provider is temporarily unavailable, the response remains successful when another provider returns jobs:
-
-```json
-{
-  "success": true,
-  "count": 1,
-  "jobs": [
-    {
-      "title": "Java Developer",
-      "company": "Acme Corp",
-      "location": "Dallas",
-      "url": "https://...",
-      "website": "adzuna.com",
-      "source": "Adzuna",
-      "salary": "$100,000 - $130,000"
-    }
-  ],
-  "warnings": [
-    "Jooble is temporarily unavailable. Showing results from other sources."
-  ]
-}
-```
+If one provider fails, the response can still contain results from the others and a message in `warnings`.
 
 Error responses use the same standard shape:
 
