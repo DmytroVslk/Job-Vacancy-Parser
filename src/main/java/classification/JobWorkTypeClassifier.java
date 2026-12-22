@@ -20,6 +20,9 @@ public class JobWorkTypeClassifier {
     };
 
     public String classify(JobPosting job) {
+        if (job.workType() != null && !job.workType().isBlank()) {
+            return job.workType();
+        }
         String titleWorkType = findMatch(job.title(), TITLE_RULES);
         if (!titleWorkType.isEmpty()) {
             return titleWorkType;

@@ -1,0 +1,190 @@
+package provider;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.SocketTimeoutException;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import domain.JobPosting;
+
+public class OpenWebNinjaJobProvider implements JobProvider {
+
+    public enum Source {
+        LINKEDIN("LinkedIn", "linkedin.com", "/linkedin/search"),
+        GLASSDOOR("Glassdoor", "glassdoor.com", "/glassdoor/job-search"),
+        INDEED("Indeed", "indeed.com", "/indeed/search");
+
+        private final String label;
+        private final String website;
+        private final String path;
+
+        Source(String label, String website, String path) {
+            this.label = label;
+            this.website = website;
+            this.path = path;
+        }
+    }
+
+    private static final String API_BASE = "https://api.openwebninja.com/realtime-jobs-data";
+    private static final String BROAD_TECH_QUERY = "information technology";
+    private static final int TIMEOUT_MS = 15000;
+
+    private final String apiKey;
+    private final Source source;
+
+    public OpenWebNinjaJobProvider(String apiKey, Source source) {
+        if (apiKey == null || apiKey.isBlank()) {
+            throw new IllegalArgumentException("OpenWeb Ninja API key is required.");
+        }
+        this.apiKey = apiKey.trim();
+        this.source = source;
+    }
+
+    @Override
+    public String getSourceName() {
+        return source.label;
+    }
+
+    @Override
+    public List<JobPosting> getJobPostings(String location, String position) {
+        String query = position == null || position.isBlank() ? BROAD_TECH_QUERY : position.trim();
+        URI uri = URI.create(API_BASE + source.path
+                + "?query=" + URLEncoder.encode(query, StandardCharsets.UTF_8)
+                + "&location=" + URLEncoder.encode(location.trim(), StandardCharsets.UTF_8));
+
+        try {
+            JSONObject response = fetch(uri);
+            String status = response.optString("status", "OK");
+            if (!"OK".equalsIgnoreCase(status) && !"success".equalsIgnoreCase(status)) {
+                throw new ProviderException("OpenWeb Ninja reported a search error.");
+            }
+            JSONArray results = source == Source.GLASSDOOR
+                    ? response.getJSONObject("data").getJSONArray("jobs")
+                    : response.getJSONArray("data");
+
+            List<JobPosting> jobs = new ArrayList<>();
+            for (int index = 0; index < results.length(); index++) {
+                JSONObject result = results.optJSONObject(index);
+                if (result != null && !result.optString("job_title").isBlank()) {
+                    JobPosting job = extractJobPosting(result);
+                    if (isWebLink(job.url())) {
+                        jobs.add(job);
+                    }
+                }
+            }
+            System.out.println("OpenWeb Ninja " + source.label + " returned " + jobs.size() + " jobs.");
+            return jobs;
+        } catch (SocketTimeoutException exception) {
+            throw new ProviderException("OpenWeb Ninja request timed out.", exception);
+        } catch (IOException exception) {
+            throw new ProviderException("Unable to connect to OpenWeb Ninja.", exception);
+        } catch (JSONException exception) {
+            throw new ProviderException("Unable to parse OpenWeb Ninja response.", exception);
+        }
+    }
+
+    private JSONObject fetch(URI uri) throws IOException {
+        HttpURLConnection connection = (HttpURLConnection) uri.toURL().openConnection();
+        try {
+            connection.setRequestMethod("GET");
+            connection.setInstanceFollowRedirects(false);
+            connection.setRequestProperty("Accept", "application/json");
+            connection.setRequestProperty("x-api-key", apiKey);
+            connection.setConnectTimeout(TIMEOUT_MS);
+            connection.setReadTimeout(TIMEOUT_MS);
+
+            int status = connection.getResponseCode();
+            if (status != HttpURLConnection.HTTP_OK) {
+                throw new ProviderException("OpenWeb Ninja returned HTTP " + status);
+            }
+            try (InputStream input = connection.getInputStream()) {
+                return new JSONObject(new String(input.readAllBytes(), StandardCharsets.UTF_8));
+            }
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    private JobPosting extractJobPosting(JSONObject job) {
+        boolean glassdoor = source == Source.GLASSDOOR;
+        String employment = job.optString("job_employment_type").toLowerCase(Locale.ROOT)
+                .replace("-", "").replace(" ", "");
+        String schedule = employment.contains("fulltime") ? "full-time"
+                : employment.contains("parttime") ? "part-time" : "";
+        String contract = employment.contains("contract") ? "contract"
+                : employment.contains("permanent") ? "permanent" : "";
+        String workType = job.optBoolean("job_indeed_is_hybrid") ? "hybrid"
+                : job.optBoolean("job_is_remote") ? "remote" : "";
+
+        return new JobPosting(
+                job.getString("job_title").trim(),
+                job.optString(glassdoor ? "location_name" : "job_location").trim(),
+                job.optString(glassdoor ? "company_name" : "employer_name").trim(),
+                source.website,
+                getSourceName(),
+                job.optString(glassdoor ? "job_link" : "job_apply_link").trim(),
+                formatSalary(job),
+                resolvePostedDate(job),
+                job.optString("job_description").trim(),
+                job.optString("job_function").trim(),
+                "",
+                workType,
+                contract,
+                schedule,
+                false,
+                List.of()
+        );
+    }
+
+    private String resolvePostedDate(JSONObject job) {
+        if (source == Source.GLASSDOOR) {
+            int age = job.optInt("age_in_days", -1);
+            return age < 0 ? "" : LocalDate.now(ZoneOffset.UTC).minusDays(age).toString();
+        }
+        return job.optString("job_posted_at_datetime_utc", job.optString("job_posted_at_date"));
+    }
+
+    private String formatSalary(JSONObject job) {
+        String listedSalary = job.optString("job_salary_string").trim();
+        if (!listedSalary.isEmpty()) {
+            return listedSalary;
+        }
+        boolean glassdoor = source == Source.GLASSDOOR;
+        String minimum = job.optString(glassdoor ? "salary_min" : "job_min_salary");
+        String maximum = job.optString(glassdoor ? "salary_max" : "job_max_salary");
+        String amount = minimum.isEmpty() ? maximum : minimum;
+        if (amount.isEmpty()) {
+            amount = job.optString(glassdoor ? "salary_median" : "job_salary");
+        } else if (!maximum.isEmpty() && !maximum.equals(amount)) {
+            amount += " - " + maximum;
+        }
+        if (amount.isEmpty()) {
+            return "";
+        }
+        String currency = job.optString(glassdoor ? "salary_currency" : "job_salary_currency");
+        String period = job.optString(glassdoor ? "salary_period" : "job_salary_period");
+        return (currency + " " + amount + " " + period).trim();
+    }
+
+    private boolean isWebLink(String url) {
+        try {
+            URI link = URI.create(url);
+            return link.getHost() != null
+                    && ("https".equalsIgnoreCase(link.getScheme()) || "http".equalsIgnoreCase(link.getScheme()));
+        } catch (IllegalArgumentException exception) {
+            return false;
+        }
+    }
+}

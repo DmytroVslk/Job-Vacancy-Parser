@@ -11,6 +11,7 @@ public record AppConfig(
     String adzunaAppId,
     String adzunaAppKey,
     String joobleApiKey,
+    String openWebNinjaApiKey,
     int serverPort,
     String adzunaCountry
 ){
@@ -20,6 +21,7 @@ public record AppConfig(
     private static final String ADZUNA_APP_ID_ENV = "ADZUNA_APP_ID";
     private static final String ADZUNA_APP_KEY_ENV = "ADZUNA_APP_KEY";
     private static final String JOOBLE_API_KEY_ENV = "JOOBLE_API_KEY";
+    private static final String OPENWEBNINJA_API_KEY_ENV = "OPENWEBNINJA_API_KEY";
     private static final String SERVER_PORT_ENV = "SERVER_PORT";
     private static final String ADZUNA_COUNTRY_ENV = "ADZUNA_COUNTRY";
 
@@ -33,6 +35,7 @@ public record AppConfig(
                 readRequiredConfig(ADZUNA_APP_ID_ENV, dotenvValues),
                 readRequiredConfig(ADZUNA_APP_KEY_ENV, dotenvValues),
                 readOptionalConfig(JOOBLE_API_KEY_ENV, "", dotenvValues),
+                readOptionalConfig(OPENWEBNINJA_API_KEY_ENV, "", dotenvValues),
                 readServerPort(dotenvValues),
                 readOptionalConfig(ADZUNA_COUNTRY_ENV, DEFAULT_ADZUNA_COUNTRY, dotenvValues).toLowerCase()
         );

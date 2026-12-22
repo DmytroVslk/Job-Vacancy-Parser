@@ -24,6 +24,7 @@ import domain.JobPosting;
 import provider.AdzunaJobProvider;
 import provider.JobProvider;
 import provider.JoobleJobProvider;
+import provider.OpenWebNinjaJobProvider;
 import provider.ProviderException;
 import search.JobSearchCriteria;
 import search.JobSearchOutcome;
@@ -70,6 +71,15 @@ public class WebServer {
             System.out.println("Jooble provider enabled.");
         } else {
             System.out.println("Jooble provider disabled: JOOBLE_API_KEY is not set.");
+        }
+
+        if (!config.openWebNinjaApiKey().isBlank()) {
+            for (OpenWebNinjaJobProvider.Source source : OpenWebNinjaJobProvider.Source.values()) {
+                providers.add(new OpenWebNinjaJobProvider(config.openWebNinjaApiKey(), source));
+            }
+            System.out.println("OpenWeb Ninja enabled: LinkedIn, Glassdoor, Indeed.");
+        } else {
+            System.out.println("OpenWeb Ninja disabled: OPENWEBNINJA_API_KEY is not set.");
         }
 
         return providers.toArray(new JobProvider[0]);
@@ -122,7 +132,7 @@ public class WebServer {
         }
 
         public void handle(HttpExchange exchange) throws IOException{
-            Map<String, String> params = parseQuery(exchange.getRequestURI().getQuery());
+            Map<String, String> params = parseQuery(exchange.getRequestURI().getRawQuery());
 
             String location = params.get("location");
             String position = params.getOrDefault("position", "");

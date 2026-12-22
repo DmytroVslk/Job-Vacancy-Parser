@@ -1,6 +1,6 @@
 # Java Job Aggregator
 
-A Java application that searches and ranks IT and tech vacancies from Adzuna and Jooble.
+A Java application that searches and ranks IT and tech vacancies from Adzuna, Jooble, LinkedIn, Glassdoor, and Indeed. The last three sources use OpenWeb Ninja's Real-Time Jobs Data API.
 
 ## Features
 
@@ -9,9 +9,9 @@ A Java application that searches and ranks IT and tech vacancies from Adzuna and
 - Filter the backend search by category, seniority, work type, or a derived tag
 - Relevance-first sorting - title, description, location, and optional preferences determine result order
 - Duplicate removal based on title, company, and location when those values are available
-- Provider source included for each posting, currently `Adzuna` or `Jooble`
+- Source badge on each posting
 - Partial provider failure handling: successful provider results are still returned with warnings
-- Up to 250 results fetched per provider per search (5 pages × 50 results)
+- Up to 250 results each from Adzuna and Jooble, plus one page per OpenWeb Ninja source per search
 - Clean web UI with results rendered as job cards
 - Automatic browser launch on server start
 
@@ -42,16 +42,16 @@ The web interface is in `src/main/resources/view/`.
 
 Register a new provider by passing it to `JobSearchService` together with existing providers. The service assigns the provider `source`, combines all returned postings, applies the current IT/tech scope and filters, sorts the combined result list by relevance, and removes duplicates across providers.
 
-The current application configures `AdzunaJobProvider` by default and enables `JoobleJobProvider` when `JOOBLE_API_KEY` is present. If one provider fails while another succeeds, `/search` still returns the available jobs and includes provider warnings in the response.
+The application always configures Adzuna. It enables Jooble with `JOOBLE_API_KEY` and registers three independent instances of `OpenWebNinjaJobProvider` with `OPENWEBNINJA_API_KEY`. If one source fails while another succeeds, `/search` still returns the available jobs and includes provider warnings in the response.
 
 ## Getting Started
 
 **Prerequisites:** Java 21, Maven
 
-Create provider API credentials, copy the example config, and fill in your real credentials:
+Create the required Adzuna credentials. Copy the example only if you do not already have a local `.env` file.
 
 ```bash
-cp .env.example .env
+cp -n .env.example .env
 ```
 
 Then edit `.env`:
@@ -59,12 +59,13 @@ Then edit `.env`:
 ```text
 ADZUNA_APP_ID=your_real_app_id
 ADZUNA_APP_KEY=your_real_app_key
-JOOBLE_API_KEY=your_real_jooble_api_key
+JOOBLE_API_KEY=
+OPENWEBNINJA_API_KEY=
 SERVER_PORT=8080
 ADZUNA_COUNTRY=us
 ```
 
-`JOOBLE_API_KEY` enables the Jooble provider. If it is blank, the app still runs with Adzuna only.
+Both `JOOBLE_API_KEY` and `OPENWEBNINJA_API_KEY` are optional. Leave either key blank to disable its sources.
 
 Real environment variables can still override values from `.env` when needed.
 
@@ -77,6 +78,15 @@ mvn exec:java
 ```
 
 The server starts at `http://localhost:8080` by default and opens in your default browser automatically.
+
+## Enable and test OpenWeb Ninja
+
+1. Sign in to [OpenWeb Ninja](https://app.openwebninja.com/api/realtime-jobs-data), subscribe to **Real-Time Jobs Data API**, and [copy your portal API key](https://www.openwebninja.com/help/get-an-api-key).
+2. Open the existing `.env` in the project root. Add or update `OPENWEBNINJA_API_KEY=your_key_here`, replacing `your_key_here` with the key. Keep the Adzuna and Jooble settings. Never put the real key in `.env.example` or browser code.
+3. Stop any running server with Ctrl+C. From the project root, run `mvn compile exec:java`. Look for `OpenWeb Ninja enabled: LinkedIn, Glassdoor, Indeed.` in the console. This confirms the key was loaded. The first search tests API access.
+4. Open [a sample search for Data Engineer in Chicago](http://localhost:8080/search?location=Chicago%2C%20IL&position=data%20engineer) or use the web form at [localhost:8080](http://localhost:8080) with no extra filters. Use your configured port if different. Each search makes three OpenWeb Ninja requests, one per source. The **Load More** button uses the same results.
+5. Check the console for `OpenWeb Ninja <source> returned <number> jobs.` for each source. Check `jobs[].source` and `warnings` in the JSON or the source badges and warnings in the UI. The counts in the console come before IT filtering, ranking, and deduplication, so some sources may have no visible cards.
+6. If the console says `disabled`, check the working directory and key name, then restart. For HTTP 401 or 403, check the key and API subscription. For HTTP 429, check [usage and limits](https://www.openwebninja.com/help/check-usage) before retrying. If one source fails, the others can still return jobs.
 
 ## Search API
 
@@ -100,7 +110,7 @@ GET /search?location={city}&position={job_title_or_keyword}&category={category}&
 | `postedWithinDays` | Optional freshness filter in days | `7` |
 | `sort` | Optional result order: `relevance`, `newest`, `salary`, or `company`; defaults to `relevance` | `newest` |
 
-The current version returns only postings identified as IT or tech-related. Omitting `position` queries Adzuna's broad IT category and Jooble's broad IT/tech keyword query in the selected location instead of silently forcing one particular role such as Java Developer. Searches for specific roles such as QA or Data Engineer still use their role keywords.
+The current version returns only postings identified as IT or tech-related. Omitting `position` uses Adzuna's IT category, Jooble's broad tech keywords, and `information technology` for the three OpenWeb Ninja searches. Searches for specific roles such as QA or Data Engineer use the supplied keywords.
 
 The current web form sends `location`, `position`, `sort`, `workType`, `seniority`, `minimumSalary`, and `postedWithinDays`. Additional backend-only parameters such as `category`, `tag`, `preferredSeniority`, `preferredWorkType`, `preferredEmploymentType`, and `preferredEmploymentSchedule` are available through the API.
 
