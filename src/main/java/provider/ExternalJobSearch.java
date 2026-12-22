@@ -2,66 +2,61 @@ package provider;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import domain.JobPosting;
 
 public class ExternalJobSearch {
 
-    private final JobProvider[] providers;
+    private static final Logger LOGGER = Logger.getLogger(ExternalJobSearch.class.getName());
+    private static final int MAX_CONCURRENT_PROVIDER_SEARCHES = 5; //to be configurable if needed
+    private static final ExecutorService EXECUTOR = Executors.newFixedThreadPool(
+            MAX_CONCURRENT_PROVIDER_SEARCHES, Thread.ofPlatform().daemon().name("job-provider-", 0).factory());
 
-    public ExternalJobSearch(JobProvider... providers) {
-        if (providers == null || providers.length == 0) {
-            throw new IllegalArgumentException("At least one job provider is required.");
-        }
-        this.providers = providers.clone();
+    private final List<JobProvider> providers;
+
+    public ExternalJobSearch(List<JobProvider> providers) {
+        this.providers = providers;
     }
 
-    public Result fetch(String location, String position) {
-        List<Callable<ProviderJobs>> searches = new ArrayList<>(providers.length);
-        for (JobProvider provider : providers) {
-            searches.add(() -> {
-                List<JobPosting> jobs = Objects.requireNonNull(
-                        provider.getJobPostings(location, position), "Provider returned a null job list.");
-                return new ProviderJobs(provider.getSourceName(), jobs);
-            });
-        }
+    public List<ProviderJobs> fetch(String location, String position) {
+        var searches = createSearches(location, position);
+        return executeSearches(searches);
+    }
 
-        List<ProviderJobs> providerJobs = new ArrayList<>(providers.length);
-        List<String> warnings = new ArrayList<>();
-        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            // Keep registration order for equal-ranked jobs and warnings.
-            List<Future<ProviderJobs>> results = executor.invokeAll(searches);
+    private List<Callable<ProviderJobs>> createSearches(String location, String position) {
+        return providers.stream()
+                .<Callable<ProviderJobs>>map(provider -> () -> new ProviderJobs(
+                        provider.getSourceName(), provider.getJobPostings(location, position)))
+                .toList();
+    }
+
+    private List<ProviderJobs> executeSearches(List<Callable<ProviderJobs>> searches) {
+        var providerJobs = new ArrayList<ProviderJobs>(searches.size());
+        try {
+            var results = EXECUTOR.invokeAll(searches);
             for (int index = 0; index < results.size(); index++) {
                 try {
                     providerJobs.add(results.get(index).get());
                 } catch (ExecutionException e) {
-                    Throwable cause = e.getCause();
+                    var cause = e.getCause();
                     if (cause instanceof Error error) {
                         throw error;
                     }
-                    String source = providers[index].getSourceName();
-                    warnings.add(source + " is temporarily unavailable. Showing results from other sources.");
-                    System.out.println("Job provider failed: " + source + " - " + cause.getMessage());
+                    var source = providers.get(index).getSourceName();
+                    LOGGER.log(Level.WARNING, "Search failed for provider " + source, cause);
                 }
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new ProviderException("Job search was interrupted.", e);
         }
-
-        if (providerJobs.isEmpty()) {
-            throw new ProviderException("All job providers failed.");
-        }
-        return new Result(providerJobs, warnings);
+        return providerJobs;
     }
-
-    public record Result(List<ProviderJobs> providerJobs, List<String> warnings) {}
-
     public record ProviderJobs(String source, List<JobPosting> jobs) {}
 }

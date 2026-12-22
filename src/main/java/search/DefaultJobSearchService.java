@@ -34,15 +34,15 @@ public class DefaultJobSearchService implements JobSearchService {
     private final JobDuplicateDetector duplicateDetector = new ExactJobDuplicateDetector();
     private static final Pattern SALARY_NUMBER_PATTERN = Pattern.compile("(\\d[\\d,]*(?:\\.\\d+)?)\\s*([kK])?");
 
-    public DefaultJobSearchService(JobProvider... providers) {
+    public DefaultJobSearchService(List<JobProvider> providers) {
         this.externalJobSearch = new ExternalJobSearch(providers);
     }
 
     @Override
     public JobSearchOutcome search(JobSearchCriteria criteria) {
-        ExternalJobSearch.Result fetched = externalJobSearch.fetch(criteria.location(), criteria.position());
+        var fetched = externalJobSearch.fetch(criteria.location(), criteria.position());
         List<JobPosting> jobs = new ArrayList<>();
-        for (ExternalJobSearch.ProviderJobs providerJobs : fetched.providerJobs()) {
+        for (ExternalJobSearch.ProviderJobs providerJobs : fetched) {
             for (JobPosting job : providerJobs.jobs()) {
                 if (hasTitle(job)) {
                     JobPosting enrichedJob = classifyJob(providerJobs.source(), job);
@@ -54,7 +54,7 @@ public class DefaultJobSearchService implements JobSearchService {
         }
 
         sortJobs(jobs, criteria);
-        return new JobSearchOutcome(duplicateDetector.removeDuplicates(jobs), fetched.warnings());
+        return new JobSearchOutcome(duplicateDetector.removeDuplicates(jobs));
     }
 
     private JobPosting classifyJob(String source, JobPosting job) {
