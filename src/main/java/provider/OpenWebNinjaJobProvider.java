@@ -2,14 +2,17 @@ package provider;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.math.BigDecimal;
 import java.net.HttpURLConnection;
 import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
@@ -18,6 +21,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import domain.JobPosting;
+import domain.JobSalary;
 
 public class OpenWebNinjaJobProvider implements JobProvider {
 
@@ -135,7 +139,7 @@ public class OpenWebNinjaJobProvider implements JobProvider {
                 source.website,
                 getSourceName(),
                 job.optString(glassdoor ? "job_link" : "job_apply_link").trim(),
-                formatSalary(job),
+                extractSalary(job),
                 resolvePostedDate(job),
                 job.optString("job_description").trim(),
                 job.optString("job_function").trim(),
@@ -148,34 +152,45 @@ public class OpenWebNinjaJobProvider implements JobProvider {
         );
     }
 
-    private String resolvePostedDate(JSONObject job) {
+    private Instant resolvePostedDate(JSONObject job) {
         if (source == Source.GLASSDOOR) {
             int age = job.optInt("age_in_days", -1);
-            return age < 0 ? "" : LocalDate.now(ZoneOffset.UTC).minusDays(age).toString();
+            return age < 0 ? null : LocalDate.now(ZoneOffset.UTC).minusDays(age).atStartOfDay(ZoneOffset.UTC).toInstant();
         }
-        return job.optString("job_posted_at_datetime_utc", job.optString("job_posted_at_date"));
+        Instant postedDate = JobFieldParser.parsePostedDate(job.optString("job_posted_at_datetime_utc"));
+        return postedDate != null ? postedDate : JobFieldParser.parsePostedDate(job.optString("job_posted_at_date"));
     }
 
-    private String formatSalary(JSONObject job) {
+    private JobSalary extractSalary(JSONObject job) {
         String listedSalary = job.optString("job_salary_string").trim();
-        if (!listedSalary.isEmpty()) {
-            return listedSalary;
-        }
         boolean glassdoor = source == Source.GLASSDOOR;
-        String minimum = job.optString(glassdoor ? "salary_min" : "job_min_salary");
-        String maximum = job.optString(glassdoor ? "salary_max" : "job_max_salary");
-        String amount = minimum.isEmpty() ? maximum : minimum;
-        if (amount.isEmpty()) {
-            amount = job.optString(glassdoor ? "salary_median" : "job_salary");
-        } else if (!maximum.isEmpty() && !maximum.equals(amount)) {
-            amount += " - " + maximum;
+        BigDecimal minimum = readSalaryAmount(job, glassdoor ? "salary_min" : "job_min_salary");
+        BigDecimal maximum = readSalaryAmount(job, glassdoor ? "salary_max" : "job_max_salary");
+        if (minimum == null && maximum == null) {
+            minimum = readSalaryAmount(job, glassdoor ? "salary_median" : "job_salary");
         }
-        if (amount.isEmpty()) {
-            return "";
+        if (minimum == null && maximum == null) {
+            if (listedSalary.isEmpty()) {
+                return null;
+            }
+            List<BigDecimal> amounts = JobFieldParser.parseSalaryAmounts(listedSalary);
+            if (!amounts.isEmpty()) {
+                minimum = Collections.min(amounts);
+                maximum = amounts.size() > 1 ? Collections.max(amounts) : null;
+            }
         }
-        String currency = job.optString(glassdoor ? "salary_currency" : "job_salary_currency");
-        String period = job.optString(glassdoor ? "salary_period" : "job_salary_period");
-        return (currency + " " + amount + " " + period).trim();
+        String currency = job.optString(glassdoor ? "salary_currency" : "job_salary_currency").trim();
+        String period = job.optString(glassdoor ? "salary_period" : "job_salary_period").trim();
+        return new JobSalary(minimum, maximum, currency, period, listedSalary);
+    }
+
+    private BigDecimal readSalaryAmount(JSONObject job, String field) {
+        BigDecimal amount = job.optBigDecimal(field, null);
+        if (amount != null) {
+            return amount;
+        }
+        List<BigDecimal> amounts = JobFieldParser.parseSalaryAmounts(job.optString(field));
+        return amounts.size() == 1 ? amounts.getFirst() : null;
     }
 
     private boolean isWebLink(String url) {

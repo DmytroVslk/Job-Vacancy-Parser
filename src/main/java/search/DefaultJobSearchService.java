@@ -1,15 +1,11 @@
 package search;
 
+import java.math.BigDecimal;
 import java.time.Instant;
-import java.time.LocalDate;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import classification.JobSeniorityClassifier;
 import classification.JobTagClassifier;
@@ -32,7 +28,6 @@ public class DefaultJobSearchService implements JobSearchService {
     private final JobTagClassifier tagClassifier = new JobTagClassifier();
     private final JobRelevanceScorer relevanceScorer = new WeightedJobRelevanceScorer();
     private final JobDuplicateDetector duplicateDetector = new ExactJobDuplicateDetector();
-    private static final Pattern SALARY_NUMBER_PATTERN = Pattern.compile("(\\d[\\d,]*(?:\\.\\d+)?)\\s*([kK])?");
 
     public DefaultJobSearchService(List<JobProvider> providers) {
         this.externalJobSearch = new ExternalJobSearch(providers);
@@ -86,14 +81,8 @@ public class DefaultJobSearchService implements JobSearchService {
 
     private int compareJobs(JobPosting first, JobPosting second, JobSearchCriteria criteria) {
         int result = switch (criteria.sortOption()) {
-            case NEWEST -> compareDescending(
-                parsePostedDate(first.postedDate()),
-                parsePostedDate(second.postedDate())
-            );
-            case SALARY -> compareDescending(
-                extractSalaryAmount(first.salary()),
-                extractSalaryAmount(second.salary())
-            );
+            case NEWEST -> compareDescending(first.postedDate(), second.postedDate());
+            case SALARY -> compareDescending(salaryAmount(first), salaryAmount(second));
             case COMPANY -> compareAscending(
                 first.companyName(),
                 second.companyName()
@@ -131,49 +120,8 @@ public class DefaultJobSearchService implements JobSearchService {
         return secondValue.compareTo(firstValue);
     }
 
-    private Instant parsePostedDate(String value) {
-        String cleanedValue = clean(value);
-        if (cleanedValue.isEmpty()) {
-            return null;
-        }
-
-        try {
-            return Instant.parse(cleanedValue);
-        } catch (RuntimeException ignored) {
-            // Try less specific date formats below.
-        }
-
-        try {
-            return OffsetDateTime.parse(cleanedValue).toInstant();
-        } catch (RuntimeException ignored) {
-            // Try plain yyyy-MM-dd below.
-        }
-
-        try {
-            return LocalDate.parse(cleanedValue).atStartOfDay(ZoneOffset.UTC).toInstant();
-        } catch (RuntimeException ignored) {
-            return null;
-        }
-    }
-
-    private Double extractSalaryAmount(String salary) {
-        String cleanedSalary = clean(salary);
-        if (cleanedSalary.isEmpty()) {
-            return null;
-        }
-
-        Matcher matcher = SALARY_NUMBER_PATTERN.matcher(cleanedSalary);
-        Double maxValue = null;
-        while (matcher.find()) {
-            double value = Double.parseDouble(matcher.group(1).replace(",", ""));
-            if (matcher.group(2) != null) {
-                value *= 1000;
-            }
-            if (maxValue == null || value > maxValue) {
-                maxValue = value;
-            }
-        }
-        return maxValue;
+    private BigDecimal salaryAmount(JobPosting job) {
+        return job.salary() == null ? null : job.salary().maximumAmount();
     }
 
     private boolean hasTitle(JobPosting job) {
@@ -232,7 +180,7 @@ public class DefaultJobSearchService implements JobSearchService {
             return true;
         }
 
-        Double salaryAmount = extractSalaryAmount(job.salary());
+        BigDecimal salaryAmount = salaryAmount(job);
         if (salaryAmount == null) {
             return false;
         }
@@ -242,7 +190,7 @@ public class DefaultJobSearchService implements JobSearchService {
         }
 
         try {
-            return salaryAmount >= Double.parseDouble(minimumSalary);
+            return salaryAmount.compareTo(new BigDecimal(minimumSalary.trim())) >= 0;
         } catch (NumberFormatException e) {
             return true;
         }
@@ -253,7 +201,7 @@ public class DefaultJobSearchService implements JobSearchService {
             return true;
         }
 
-        Instant postedDate = parsePostedDate(job.postedDate());
+        Instant postedDate = job.postedDate();
         if (postedDate == null) {
             return false;
         }
@@ -269,9 +217,5 @@ public class DefaultJobSearchService implements JobSearchService {
 
     private String normalize(String value) {
         return value == null ? "" : value.toLowerCase(Locale.ROOT);
-    }
-
-    private String clean(String value) {
-        return value == null ? "" : value.trim();
     }
 }

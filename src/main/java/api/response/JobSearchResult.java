@@ -1,6 +1,12 @@
 package api.response;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.text.NumberFormat;
+import java.util.Locale;
+
 import domain.JobPosting;
+import domain.JobSalary;
 
 public record JobSearchResult (
         String title,
@@ -20,7 +26,33 @@ public record JobSearchResult (
                 job.url(),
                 job.websiteName(),
                 job.source(),
-                job.salary()
+                formatSalary(job.salary())
         );
+    }
+
+    private static String formatSalary(JobSalary salary) {
+        if (salary == null) {
+            return "";
+        }
+        if (!salary.listedText().isEmpty()) {
+            return salary.listedText();
+        }
+
+        BigDecimal first = salary.minimum() == null ? salary.maximum() : salary.minimum();
+        if (first == null) {
+            return "";
+        }
+        BigDecimal last = salary.maximum() == null ? first : salary.maximum();
+        if ("$".equals(salary.currency())) {
+            NumberFormat format = NumberFormat.getCurrencyInstance(Locale.US);
+            format.setMaximumFractionDigits(0);
+            format.setRoundingMode(RoundingMode.HALF_UP);
+            String firstAmount = format.format(first);
+            String lastAmount = format.format(last);
+            return firstAmount.equals(lastAmount) ? firstAmount : firstAmount + " - " + lastAmount;
+        }
+
+        String amount = first.compareTo(last) == 0 ? first.toString() : first + " - " + last;
+        return (salary.currency() + " " + amount + " " + salary.period()).trim();
     }
 }
