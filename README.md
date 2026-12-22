@@ -118,8 +118,6 @@ Returns a standard JSON response object:
 
 ```json
 {
-  "success": true,
-  "count": 1,
   "jobs": [
     {
       "title": "Java Developer",
@@ -139,11 +137,10 @@ Frontend code should read jobs from `response.jobs`.
 
 If one provider fails, the response can still contain results from the others and a message in `warnings`.
 
-Error responses use the same standard shape:
+Error responses use HTTP status `400` or `500` and contain a message:
 
 ```json
 {
-  "success": false,
   "message": "Location is required."
 }
 ```
