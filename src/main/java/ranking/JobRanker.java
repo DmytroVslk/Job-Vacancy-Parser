@@ -1,0 +1,51 @@
+package ranking;
+
+import java.math.BigDecimal;
+import java.util.Comparator;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.Function;
+
+import domain.JobPosting;
+import search.JobSearchCriteria;
+
+import static java.util.Comparator.nullsLast;
+import static java.util.Comparator.reverseOrder;
+
+public class JobRanker {
+
+    private final JobRelevanceScorer relevanceScorer;
+
+    public JobRanker(JobRelevanceScorer relevanceScorer) {
+        this.relevanceScorer = relevanceScorer;
+    }
+
+    public void sort(List<JobPosting> jobs, JobSearchCriteria criteria) {
+        // Reuse each postings score during this sort without hashing all its fields.
+        var scores = new IdentityHashMap<JobPosting, Integer>();
+        Function<JobPosting, Integer> calculateScore = job -> relevanceScorer.score(job, criteria);
+        Comparator<JobPosting> byRelevance = Comparator.<JobPosting>comparingInt(
+                job -> scores.computeIfAbsent(job, calculateScore)).reversed();
+
+        Comparator<JobPosting> order = switch (criteria.sortOption()) {
+            case RELEVANCE -> byRelevance;
+            case NEWEST -> Comparator.comparing(JobPosting::postedDate, nullsLast(reverseOrder()))
+                    .thenComparing(byRelevance);
+            case SALARY -> Comparator.comparing(JobRanker::salaryAmount, nullsLast(reverseOrder()))
+                    .thenComparing(byRelevance);
+            case COMPANY -> Comparator.comparing(JobRanker::normalizedCompanyName)
+                    .thenComparing(byRelevance);
+        };
+        jobs.sort(order);
+    }
+
+    private static BigDecimal salaryAmount(JobPosting job) {
+        return job.salary() == null ? null : job.salary().maximumAmount();
+    }
+
+    private static String normalizedCompanyName(JobPosting job) {
+        var name = job.companyName();
+        return name == null ? "" : name.toLowerCase(Locale.ROOT);
+    }
+}
