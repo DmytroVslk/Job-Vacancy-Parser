@@ -13,7 +13,7 @@ import java.util.regex.Pattern;
 
 final class JobFieldParser {
 
-    private static final Pattern SALARY_NUMBER = Pattern.compile("(\\d[\\d,]*(?:\\.\\d+)?)\\s*([kK])?");
+    private static final Pattern SALARY_NUMBER = Pattern.compile("(\\d[\\d,]*(?:\\.\\d+)?)\\s*([kK]\\b)?");
 
     private JobFieldParser() {}
 
