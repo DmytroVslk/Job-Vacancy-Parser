@@ -58,9 +58,9 @@ final class JobProcessor {
         var seniority = seniorityClassifier.classify(job);
         var workType = workTypeClassifier.classify(job);
 
-        // Every job here passed the IT check. Tags also depend on the derived fields.
-        var classified = job.withClassification(source, seniority, workType, true, List.of());
-        return classified.withClassification(source, seniority, workType, true, tagClassifier.classify(classified));
+        // Every job here passed the IT check.
+        var tags = tagClassifier.classify(true, seniority, workType);
+        return job.withClassification(source, seniority, workType, true, tags);
     }
 
     private boolean matchesClassification(JobPosting job, JobSearchCriteria criteria) {

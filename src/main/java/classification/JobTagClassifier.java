@@ -3,18 +3,16 @@ package classification;
 import java.util.ArrayList;
 import java.util.List;
 
-import domain.JobPosting;
-
 public class JobTagClassifier {
 
-    public List<String> classify(JobPosting job) {
+    public List<String> classify(boolean techRelated, String seniority, String workType) {
         List<String> tags = new ArrayList<>();
 
-        if (job.techRelated()) {
+        if (techRelated) {
             tags.add("tech");
         }
-        addIfPresent(tags, job.seniority());
-        addIfPresent(tags, job.workType());
+        addIfPresent(tags, seniority);
+        addIfPresent(tags, workType);
 
         return tags;
     }
