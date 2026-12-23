@@ -5,14 +5,10 @@ import java.util.List;
 
 import domain.JobPosting;
 
-public record JobSearchOutcome(List<JobPosting> jobs, List<String> warnings) {
+// Review #9: The search outcome carries jobs. Provider diagnostics go to the log.
+public record JobSearchOutcome(List<JobPosting> jobs) {
 
     public JobSearchOutcome {
         jobs = jobs == null ? new ArrayList<>() : jobs;
-        warnings = warnings == null ? new ArrayList<>() : warnings;
-    }
-
-    public boolean hasWarnings() {
-        return !warnings.isEmpty();
     }
 }

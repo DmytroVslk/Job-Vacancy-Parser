@@ -11,6 +11,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpExchange;
@@ -25,7 +27,6 @@ import provider.AdzunaJobProvider;
 import provider.JobProvider;
 import provider.JoobleJobProvider;
 import provider.OpenWebNinjaJobProvider;
-import provider.ProviderException;
 import search.JobSearchCriteria;
 import search.JobSearchOutcome;
 import search.JobSearchService;
@@ -33,6 +34,8 @@ import search.DefaultJobSearchService;
 import search.JobSortOption;
 
 public class WebServer {
+
+    private static final Logger LOGGER = Logger.getLogger(WebServer.class.getName());
 
     public static void main(String[] args) throws IOException {
         AppConfig config = AppConfig.fromEnvironment();
@@ -59,7 +62,8 @@ public class WebServer {
         openBrowser(serverUrl);
     }
 
-    private static JobProvider[] createJobProviders(AppConfig config) {
+    // Review #1, #3: Pass the provider list directly to the search service.
+    private static List<JobProvider> createJobProviders(AppConfig config) {
         List<JobProvider> providers = new ArrayList<>();
         providers.add(new AdzunaJobProvider(
                 config.adzunaAppId(),
@@ -83,7 +87,7 @@ public class WebServer {
             System.out.println("OpenWeb Ninja disabled: OPENWEBNINJA_API_KEY is not set.");
         }
 
-        return providers.toArray(new JobProvider[0]);
+        return providers;
     }
 
     static class StaticFileHandler implements HttpHandler{
@@ -212,12 +216,10 @@ public class WebServer {
             try {
                 JobSearchOutcome outcome = jobSearchService.search(criteria);
                 List<JobSearchResult> jobResults = toResponse(outcome.jobs());
-                sendJson(exchange, 200, new JobSearchResponse(jobResults, outcome.warnings()));
-            } catch (ProviderException e) {
-                System.out.println("Job provider error: " + e.getMessage());
-                sendJson(exchange, 500, new ErrorResponse("Unable to fetch jobs right now. Please try again later."));
+                // Review #9: Keep the response shape with an empty warnings array.
+                sendJson(exchange, 200, new JobSearchResponse(jobResults));
             } catch (Exception e) {
-                System.out.println("Unexpected search error: " + e.getClass().getSimpleName());
+                LOGGER.log(Level.WARNING, "Job search failed", e);
                 sendJson(exchange, 500, new ErrorResponse("Unable to fetch jobs right now. Please try again later."));
             }
         }
