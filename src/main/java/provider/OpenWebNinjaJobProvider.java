@@ -163,18 +163,25 @@ public class OpenWebNinjaJobProvider implements JobProvider {
 
     private JobSalary extractSalary(JSONObject job) {
         String listedSalary = job.optString("job_salary_string").trim();
+        String salaryText = listedSalary;
         boolean glassdoor = source == Source.GLASSDOOR;
         BigDecimal minimum = readSalaryAmount(job, glassdoor ? "salary_min" : "job_min_salary");
         BigDecimal maximum = readSalaryAmount(job, glassdoor ? "salary_max" : "job_max_salary");
         if (minimum == null && maximum == null) {
-            minimum = readSalaryAmount(job, glassdoor ? "salary_median" : "job_salary");
+            String fallbackField = glassdoor ? "salary_median" : "job_salary";
+            minimum = readSalaryAmount(job, fallbackField);
+            if (minimum == null && salaryText.isEmpty()) {
+                salaryText = job.optString(fallbackField).trim();
+            }
         }
         if (minimum == null && maximum == null) {
-            if (listedSalary.isEmpty()) {
+            if (salaryText.isEmpty()) {
                 return null;
             }
-            List<BigDecimal> amounts = JobFieldParser.parseSalaryAmounts(listedSalary);
-            if (!amounts.isEmpty()) {
+            List<BigDecimal> amounts = JobFieldParser.parseSalaryAmounts(salaryText);
+            if (amounts.isEmpty()) {
+                listedSalary = salaryText;
+            } else {
                 minimum = Collections.min(amounts);
                 maximum = amounts.size() > 1 ? Collections.max(amounts) : null;
             }
