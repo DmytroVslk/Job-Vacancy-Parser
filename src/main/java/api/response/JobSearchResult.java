@@ -49,7 +49,9 @@ public record JobSearchResult (
             format.setRoundingMode(RoundingMode.HALF_UP);
             String firstAmount = format.format(first);
             String lastAmount = format.format(last);
-            return firstAmount.equals(lastAmount) ? firstAmount : firstAmount + " - " + lastAmount;
+            String amount = firstAmount.equals(lastAmount) ? firstAmount : firstAmount + " - " + lastAmount;
+            String period = salary.period();
+            return period == null || period.isBlank() ? amount : amount + " " + period.trim();
         }
 
         String amount = first.compareTo(last) == 0 ? first.toString() : first + " - " + last;
