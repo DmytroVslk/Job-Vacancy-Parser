@@ -170,8 +170,9 @@ public class OpenWebNinjaJobProvider implements JobProvider {
         if (minimum == null && maximum == null) {
             String fallbackField = glassdoor ? "salary_median" : "job_salary";
             minimum = readSalaryAmount(job, fallbackField);
-            if (minimum == null && salaryText.isEmpty()) {
+            if (salaryText.isEmpty() && job.optBigDecimal(fallbackField, null) == null) {
                 salaryText = job.optString(fallbackField).trim();
+                listedSalary = salaryText;
             }
         }
         if (minimum == null && maximum == null) {
