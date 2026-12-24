@@ -27,10 +27,8 @@ import provider.AdzunaJobProvider;
 import provider.JobProvider;
 import provider.JoobleJobProvider;
 import provider.OpenWebNinjaJobProvider;
-import search.JobSearchCriteria;
-import search.JobSearchOutcome;
-import search.JobSearchService;
 import search.DefaultJobSearchService;
+import search.JobSearchCriteria;
 import search.JobSortOption;
 
 public class WebServer {
@@ -42,7 +40,7 @@ public class WebServer {
         int port = config.serverPort();
         String serverUrl = "http://localhost:" + port;
 
-        JobSearchService jobSearchService = new DefaultJobSearchService(createJobProviders(config));
+        var jobSearchService = new DefaultJobSearchService(createJobProviders(config));
         
         // Create HTTP server
         HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);
@@ -62,7 +60,6 @@ public class WebServer {
         openBrowser(serverUrl);
     }
 
-    // Review #1, #3: Pass the provider list directly to the search service.
     private static List<JobProvider> createJobProviders(AppConfig config) {
         List<JobProvider> providers = new ArrayList<>();
         providers.add(new AdzunaJobProvider(
@@ -129,10 +126,10 @@ public class WebServer {
     }
 
     public static class SearchHandler implements HttpHandler{
-        private final JobSearchService jobSearchService;
+        private final DefaultJobSearchService jobSearchService;
         private final ObjectMapper objectMapper = new ObjectMapper();
 
-        public SearchHandler(JobSearchService jobSearchService) {
+        public SearchHandler(DefaultJobSearchService jobSearchService) {
             this.jobSearchService = jobSearchService;
         }
 
@@ -214,9 +211,7 @@ public class WebServer {
             System.out.println(searchRequestMessage);
 
             try {
-                JobSearchOutcome outcome = jobSearchService.search(criteria);
-                List<JobSearchResult> jobResults = toResponse(outcome.jobs());
-                // Review #9: Keep the response shape with an empty warnings array.
+                List<JobSearchResult> jobResults = toResponse(jobSearchService.search(criteria));
                 sendJson(exchange, 200, new JobSearchResponse(jobResults));
             } catch (Exception e) {
                 LOGGER.log(Level.WARNING, "Job search failed", e);

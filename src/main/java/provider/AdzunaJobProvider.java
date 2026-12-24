@@ -19,7 +19,11 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import domain.JobPosting;
+import domain.JobPosting.Seniority;
+import domain.JobPosting.WorkType;
 import domain.JobSalary;
+import domain.JobSalary.Currency;
+import domain.JobSalary.PayPeriod;
 
 public class AdzunaJobProvider implements JobProvider {
 
@@ -180,11 +184,11 @@ public class AdzunaJobProvider implements JobProvider {
             getSourceName(),
             job.optString("redirect_url", ""),
             extractSalary(job),
-            JobFieldParser.parsePostedDate(job.optString("created")),
+            JobFieldParser.parsePostedDate(job.optString("created")).orElse(null),
             job.optString("description", ""),
             category,
-            "", // seniority
-            "", // workType
+            Seniority.UNKNOWN,
+            WorkType.UNKNOWN,
             normalizeContractType(job.optString("contract_type", "")),
             normalizeContractTime(job.optString("contract_time", "")),
             false,
@@ -195,7 +199,8 @@ public class AdzunaJobProvider implements JobProvider {
     private JobSalary extractSalary(JSONObject job) {
         BigDecimal minimum = job.optBigDecimal("salary_min", null);
         BigDecimal maximum = job.optBigDecimal("salary_max", null);
-        return minimum == null && maximum == null ? null : new JobSalary(minimum, maximum, "$", "", "");
+        return minimum == null && maximum == null
+                ? null : new JobSalary(minimum, maximum, Currency.USD, PayPeriod.UNKNOWN, "");
     }
 
     private String normalizeContractType(String contractType) {

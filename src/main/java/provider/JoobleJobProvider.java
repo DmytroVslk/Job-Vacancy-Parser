@@ -21,7 +21,11 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import domain.JobPosting;
+import domain.JobPosting.Seniority;
+import domain.JobPosting.WorkType;
 import domain.JobSalary;
+import domain.JobSalary.Currency;
+import domain.JobSalary.PayPeriod;
 
 public class JoobleJobProvider implements JobProvider {
 
@@ -157,8 +161,8 @@ public class JoobleJobProvider implements JobProvider {
             resolvePostedDate(job),
             cleanDescription(job.optString("snippet", "")),
             "", // category
-            "", // seniority
-            "", // workType
+            Seniority.UNKNOWN,
+            WorkType.UNKNOWN,
             normalizeEmploymentType(type),
             normalizeEmploymentSchedule(type),
             false,
@@ -174,17 +178,17 @@ public class JoobleJobProvider implements JobProvider {
 
         List<BigDecimal> amounts = JobFieldParser.parseSalaryAmounts(listedSalary);
         if (amounts.isEmpty()) {
-            return new JobSalary(null, null, "", "", listedSalary);
+            return new JobSalary(null, null, Currency.UNKNOWN, PayPeriod.UNKNOWN, listedSalary);
         }
         BigDecimal maximum = amounts.size() > 1 ? amounts.getLast() : null;
-        return new JobSalary(amounts.getFirst(), maximum, "$", "", "");
+        return new JobSalary(amounts.getFirst(), maximum, Currency.USD, PayPeriod.UNKNOWN, "");
     }
 
     private Instant resolvePostedDate(JSONObject job) {
         for (String field : List.of("updated", "date", "created")) {
-            Instant postedDate = JobFieldParser.parsePostedDate(job.optString(field));
-            if (postedDate != null) {
-                return postedDate;
+            var postedDate = JobFieldParser.parsePostedDate(job.optString(field));
+            if (postedDate.isPresent()) {
+                return postedDate.get();
             }
         }
         return null;

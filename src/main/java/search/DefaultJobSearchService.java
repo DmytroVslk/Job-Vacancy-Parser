@@ -9,7 +9,7 @@ import provider.JobProvider;
 import ranking.JobRanker;
 import ranking.WeightedJobRelevanceScorer;
 
-public class DefaultJobSearchService implements JobSearchService {
+public class DefaultJobSearchService {
 
     private final ExternalJobSearch externalJobSearch;
     private final JobProcessor jobProcessor = new JobProcessor();
@@ -21,10 +21,10 @@ public class DefaultJobSearchService implements JobSearchService {
     }
 
     @Override
-    public JobSearchOutcome search(JobSearchCriteria criteria) {
-        var fetched = externalJobSearch.fetch(criteria.location(), criteria.position());
-        var jobs = jobProcessor.process(fetched, criteria);
-        jobRanker.sort(jobs, criteria);
-        return new JobSearchOutcome(duplicateDetector.removeDuplicates(jobs));
+    public List<JobPosting> search(JobSearchCriteria criteria) {
+        var foundJobs = externalJobSearch.fetch(criteria.location(), criteria.position());
+        var jobs = jobProcessor.process(foundJobs, criteria);
+        sortJobs(jobs, criteria);
+        return duplicateDetector.removeDuplicates(jobs);
     }
 }
