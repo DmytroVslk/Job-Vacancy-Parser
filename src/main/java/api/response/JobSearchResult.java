@@ -7,6 +7,8 @@ import java.util.Locale;
 
 import domain.JobPosting;
 import domain.JobSalary;
+import domain.JobSalary.Currency;
+import domain.JobSalary.PayPeriod;
 
 public record JobSearchResult (
         String title,
@@ -43,18 +45,19 @@ public record JobSearchResult (
             return "";
         }
         BigDecimal last = salary.maximum() == null ? first : salary.maximum();
-        if ("$".equals(salary.currency())) {
-            NumberFormat format = NumberFormat.getCurrencyInstance(Locale.US);
-            format.setMaximumFractionDigits(0);
-            format.setRoundingMode(RoundingMode.HALF_UP);
-            String firstAmount = format.format(first);
-            String lastAmount = format.format(last);
-            String amount = firstAmount.equals(lastAmount) ? firstAmount : firstAmount + " - " + lastAmount;
-            String period = salary.period();
-            return period == null || period.isBlank() ? amount : amount + " " + period.trim();
+        String amount;
+        if (salary.currency() == Currency.USD) {
+            NumberFormat usdFormat = NumberFormat.getCurrencyInstance(Locale.US);
+            usdFormat.setMaximumFractionDigits(0);
+            usdFormat.setRoundingMode(RoundingMode.HALF_UP);
+            String firstAmount = usdFormat.format(first);
+            String lastAmount = usdFormat.format(last);
+            amount = firstAmount.equals(lastAmount) ? firstAmount : firstAmount + " - " + lastAmount;
+        } else {
+            amount = first.compareTo(last) == 0 ? first.toString() : first + " - " + last;
         }
 
-        String amount = first.compareTo(last) == 0 ? first.toString() : first + " - " + last;
-        return (salary.currency() + " " + amount + " " + salary.period()).trim();
+        PayPeriod payPeriod = salary.payPeriod();
+        return payPeriod == PayPeriod.UNKNOWN ? amount : amount + " " + payPeriod;
     }
 }
