@@ -19,6 +19,8 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import domain.JobPosting;
+import domain.JobPosting.Seniority;
+import domain.JobPosting.WorkType;
 import domain.JobSalary;
 import domain.JobSalary.Currency;
 import domain.JobSalary.PayPeriod;
@@ -185,8 +187,8 @@ public class AdzunaJobProvider implements JobProvider {
             JobFieldParser.parsePostedDate(job.optString("created")).orElse(null),
             job.optString("description", ""),
             category,
-            "", // seniority
-            "", // workType
+            Seniority.UNKNOWN,
+            WorkType.UNKNOWN,
             normalizeContractType(job.optString("contract_type", "")),
             normalizeContractTime(job.optString("contract_time", "")),
             false,

@@ -12,6 +12,9 @@ import classification.JobTagClassifier;
 import classification.JobTechScopeClassifier;
 import classification.JobWorkTypeClassifier;
 import domain.JobPosting;
+import domain.JobPosting.JobTag;
+import domain.JobPosting.Seniority;
+import domain.JobPosting.WorkType;
 import provider.ExternalJobSearch.ProviderJobs;
 
 final class JobProcessor {
@@ -58,14 +61,14 @@ final class JobProcessor {
         var seniority = seniorityClassifier.classify(job);
         var workType = workTypeClassifier.classify(job);
 
-        // Every job here passed the IT check. Tags also depend on the derived fields.
-        var classified = job.withClassification(source, seniority, workType, true, List.of());
-        return classified.withClassification(source, seniority, workType, true, tagClassifier.classify(classified));
+        // Every job here passed the IT check.
+        var tags = tagClassifier.classify(true, seniority, workType);
+        return job.withClassification(source, seniority, workType, true, tags);
     }
 
     private boolean matchesClassification(JobPosting job, JobSearchCriteria criteria) {
-        return matchesValue(job.seniority(), criteria.seniority())
-                && matchesValue(job.workType(), criteria.workType())
+        return matchesValue(job.seniority() == Seniority.UNKNOWN ? "" : job.seniority().name(), criteria.seniority())
+                && matchesValue(job.workType() == WorkType.UNKNOWN ? "" : job.workType().name(), criteria.workType())
                 && matchesTag(job, criteria.tag());
     }
 
@@ -98,8 +101,9 @@ final class JobProcessor {
         if (tag.isEmpty()) {
             return true;
         }
-        for (String jobTag : job.tags()) {
-            if (normalize(jobTag).equals(normalize(tag))) {
+        String normalizedTag = normalize(tag);
+        for (JobTag jobTag : job.tags()) {
+            if (normalize(jobTag.name()).equals(normalizedTag)) {
                 return true;
             }
         }

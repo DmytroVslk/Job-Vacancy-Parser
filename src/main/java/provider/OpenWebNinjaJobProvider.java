@@ -21,6 +21,8 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import domain.JobPosting;
+import domain.JobPosting.Seniority;
+import domain.JobPosting.WorkType;
 import domain.JobSalary;
 import domain.JobSalary.Currency;
 import domain.JobSalary.PayPeriod;
@@ -131,8 +133,8 @@ public class OpenWebNinjaJobProvider implements JobProvider {
                 : employment.contains("parttime") ? "part-time" : "";
         String contract = employment.contains("contract") ? "contract"
                 : employment.contains("permanent") ? "permanent" : "";
-        String workType = job.optBoolean("job_indeed_is_hybrid") ? "hybrid"
-                : job.optBoolean("job_is_remote") ? "remote" : "";
+        WorkType workType = job.optBoolean("job_indeed_is_hybrid") ? WorkType.HYBRID
+                : job.optBoolean("job_is_remote") ? WorkType.REMOTE : WorkType.UNKNOWN;
 
         return new JobPosting(
                 job.getString("job_title").trim(),
@@ -145,7 +147,7 @@ public class OpenWebNinjaJobProvider implements JobProvider {
                 resolvePostedDate(job),
                 job.optString("job_description").trim(),
                 job.optString("job_function").trim(),
-                "",
+                Seniority.UNKNOWN,
                 workType,
                 contract,
                 schedule,

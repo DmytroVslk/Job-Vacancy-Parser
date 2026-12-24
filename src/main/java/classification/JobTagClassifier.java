@@ -3,25 +3,33 @@ package classification;
 import java.util.ArrayList;
 import java.util.List;
 
-import domain.JobPosting;
+import domain.JobPosting.JobTag;
+import domain.JobPosting.Seniority;
+import domain.JobPosting.WorkType;
 
 public class JobTagClassifier {
 
-    public List<String> classify(JobPosting job) {
-        List<String> tags = new ArrayList<>();
+    public List<JobTag> classify(boolean techRelated, Seniority seniority, WorkType workType) {
+        List<JobTag> tags = new ArrayList<>();
 
-        if (job.techRelated()) {
-            tags.add("tech");
+        if (techRelated) {
+            tags.add(JobTag.TECH);
         }
-        addIfPresent(tags, job.seniority());
-        addIfPresent(tags, job.workType());
+        switch (seniority) {
+            case INTERNSHIP -> tags.add(JobTag.INTERNSHIP);
+            case JUNIOR -> tags.add(JobTag.JUNIOR);
+            case MID -> tags.add(JobTag.MID);
+            case SENIOR -> tags.add(JobTag.SENIOR);
+            case LEAD -> tags.add(JobTag.LEAD);
+            case UNKNOWN -> {}
+        }
+        switch (workType) {
+            case REMOTE -> tags.add(JobTag.REMOTE);
+            case HYBRID -> tags.add(JobTag.HYBRID);
+            case ONSITE -> tags.add(JobTag.ONSITE);
+            case UNKNOWN -> {}
+        }
 
         return tags;
-    }
-
-    private void addIfPresent(List<String> tags, String value) {
-        if (value != null && !value.isBlank() && !tags.contains(value)) {
-            tags.add(value);
-        }
     }
 }

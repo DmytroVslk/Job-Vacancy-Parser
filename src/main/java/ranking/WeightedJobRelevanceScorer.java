@@ -4,6 +4,8 @@ import java.util.Locale;
 import java.util.Set;
 
 import domain.JobPosting;
+import domain.JobPosting.Seniority;
+import domain.JobPosting.WorkType;
 import search.JobSearchCriteria;
 
 public class WeightedJobRelevanceScorer implements JobRelevanceScorer {
@@ -18,10 +20,12 @@ public class WeightedJobRelevanceScorer implements JobRelevanceScorer {
             return 0;
         }
 
+        String seniority = job.seniority() == Seniority.UNKNOWN ? "" : job.seniority().name();
+        String workType = job.workType() == WorkType.UNKNOWN ? "" : job.workType().name();
         return scoreTitle(job.title(), criteria.position())
                 + scoreDescription(job.description(), criteria.position())
-                + scorePreference(job.seniority(), criteria.preferredSeniority(), 8)
-                + scorePreference(job.workType(), criteria.preferredWorkType(), 8)
+                + scorePreference(seniority, criteria.preferredSeniority(), 8)
+                + scorePreference(workType, criteria.preferredWorkType(), 8)
                 + scorePreference(job.employmentType(), criteria.preferredEmploymentType(), 6)
                 + scorePreference(job.employmentSchedule(), criteria.preferredEmploymentSchedule(), 6)
                 + scoreLocation(job.city(), criteria.location());
