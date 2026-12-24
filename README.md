@@ -40,7 +40,7 @@ The web interface is in `src/main/resources/view/`.
 2. Implement `getJobPostings(location, position)` and translate those generic search inputs into its API request.
 3. Map API results into the common `JobPosting` fields, such as title, company, city, URL, description, category, and employment data when available.
 
-Register a new provider by passing it to `JobSearchService` together with existing providers. The service assigns the provider `source`, combines all returned postings, applies the current IT/tech scope and filters, sorts the combined result list by relevance, and removes duplicates across providers.
+Register a new provider by passing it to `DefaultJobSearchService` together with existing providers. The service assigns the provider `source`, combines all returned postings, applies the current IT/tech scope and filters, sorts the combined result list by relevance, and removes duplicates across providers.
 
 The application always configures Adzuna. It enables Jooble with `JOOBLE_API_KEY` and registers three independent instances of `OpenWebNinjaJobProvider` with `OPENWEBNINJA_API_KEY`.
 

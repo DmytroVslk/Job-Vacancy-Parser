@@ -23,7 +23,7 @@ import provider.JobProvider;
 import ranking.JobRelevanceScorer;
 import ranking.WeightedJobRelevanceScorer;
 
-public class DefaultJobSearchService implements JobSearchService {
+public class DefaultJobSearchService {
 
     private final ExternalJobSearch externalJobSearch;
     private final JobSeniorityClassifier seniorityClassifier = new JobSeniorityClassifier();
@@ -38,8 +38,7 @@ public class DefaultJobSearchService implements JobSearchService {
         this.externalJobSearch = new ExternalJobSearch(providers);
     }
 
-    @Override
-    public JobSearchOutcome search(JobSearchCriteria criteria) {
+    public List<JobPosting> search(JobSearchCriteria criteria) {
         var fetched = externalJobSearch.fetch(criteria.location(), criteria.position());
         List<JobPosting> jobs = new ArrayList<>();
         for (ExternalJobSearch.ProviderJobs providerJobs : fetched) {
@@ -54,7 +53,7 @@ public class DefaultJobSearchService implements JobSearchService {
         }
 
         sortJobs(jobs, criteria);
-        return new JobSearchOutcome(duplicateDetector.removeDuplicates(jobs));
+        return duplicateDetector.removeDuplicates(jobs);
     }
 
     private JobPosting classifyJob(String source, JobPosting job) {
