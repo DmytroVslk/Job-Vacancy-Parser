@@ -1,5 +1,6 @@
 package domain;
 
+import java.time.Instant;
 import java.util.List;
 
 public record JobPosting(
@@ -9,8 +10,8 @@ public record JobPosting(
         String websiteName,
         String source,
         String url,
-        String salary,
-        String postedDate,
+        JobSalary salary,
+        Instant postedDate,
         String description,
         String category,
         String seniority,

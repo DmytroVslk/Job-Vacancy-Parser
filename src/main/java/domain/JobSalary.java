@@ -11,7 +11,11 @@ public record JobSalary(
 ) {
     public enum Currency {
         USD,
-        UNKNOWN
+        UNKNOWN;
+
+        public static Currency  fromCode(String code) {
+            return "$".equals(code) || "USD".equalsIgnoreCase(code) ? USD : UNKNOWN;
+        }
     }
 
     public enum PayPeriod {

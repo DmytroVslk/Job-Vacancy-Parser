@@ -3,13 +3,13 @@ package provider;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.math.BigDecimal;
 import java.net.HttpURLConnection;
 import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -19,6 +19,9 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import domain.JobPosting;
+import domain.JobSalary;
+import domain.JobSalary.Currency;
+import domain.JobSalary.PayPeriod;
 
 public class AdzunaJobProvider implements JobProvider {
 
@@ -178,8 +181,8 @@ public class AdzunaJobProvider implements JobProvider {
             "adzuna.com",
             getSourceName(),
             job.optString("redirect_url", ""),
-            formatSalary(job),
-            job.optString("created", ""),
+            extractSalary(job),
+            JobFieldParser.parsePostedDate(job.optString("created")).orElse(null),
             job.optString("description", ""),
             category,
             "", // seniority
@@ -191,26 +194,11 @@ public class AdzunaJobProvider implements JobProvider {
         );
     }
 
-    private String formatSalary(JSONObject job) {
-        double minSalary = job.optDouble("salary_min", Double.NaN);
-        double maxSalary = job.optDouble("salary_max", Double.NaN);
-
-        if (Double.isNaN(minSalary) && Double.isNaN(maxSalary)) {
-            return "";
-        }
-        if (Double.isNaN(minSalary)) {
-            return formatMoney(maxSalary);
-        }
-        if (Double.isNaN(maxSalary) || Math.round(minSalary) == Math.round(maxSalary)) {
-            return formatMoney(minSalary);
-        }
-        return formatMoney(minSalary) + " - " + formatMoney(maxSalary);
-    }
-
-    private String formatMoney(double value) {
-        NumberFormat currencyFormat = NumberFormat.getCurrencyInstance(Locale.US);
-        currencyFormat.setMaximumFractionDigits(0);
-        return currencyFormat.format(Math.round(value));
+    private JobSalary extractSalary(JSONObject job) {
+        BigDecimal minimum = job.optBigDecimal("salary_min", null);
+        BigDecimal maximum = job.optBigDecimal("salary_max", null);
+        return minimum == null && maximum == null
+                ? null : new JobSalary(minimum, maximum, Currency.USD, PayPeriod.UNKNOWN, "");
     }
 
     private String normalizeContractType(String contractType) {

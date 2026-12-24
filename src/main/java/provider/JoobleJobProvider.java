@@ -4,24 +4,26 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
+import java.math.BigDecimal;
 import java.net.HttpURLConnection;
 import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.text.NumberFormat;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
 import domain.JobPosting;
+import domain.JobSalary;
+import domain.JobSalary.Currency;
+import domain.JobSalary.PayPeriod;
 
 public class JoobleJobProvider implements JobProvider {
 
@@ -31,7 +33,6 @@ public class JoobleJobProvider implements JobProvider {
     private static final int PAGE_SIZE = 50;
     private static final int TIMEOUT_MS = 10000;
     private static final String BROAD_TECH_KEYWORDS = "software OR developer OR engineer OR data OR devops OR qa";
-    private static final Pattern SALARY_NUMBER_PATTERN = Pattern.compile("(\\d[\\d,]*(?:\\.\\d+)?)\\s*([kK])?");
 
     private final String apiKey;
 
@@ -154,7 +155,7 @@ public class JoobleJobProvider implements JobProvider {
             cleanOrDefault(job.optString("source", ""), "jooble.org"),
             getSourceName(),
             clean(job.optString("link", "")),
-            formatSalary(job.optString("salary", "")),
+            extractSalary(job.optString("salary")),
             resolvePostedDate(job),
             cleanDescription(job.optString("snippet", "")),
             "", // category
@@ -167,49 +168,28 @@ public class JoobleJobProvider implements JobProvider {
         );
     }
 
-    private String formatSalary(String salary) {
-        String cleanedSalary = clean(salary);
-        if (cleanedSalary.isEmpty()) {
-            return "";
+    private JobSalary extractSalary(String value) {
+        String listedSalary = value.trim();
+        if (listedSalary.isEmpty()) {
+            return null;
         }
 
-        List<String> salaryParts = new ArrayList<>();
-        Matcher matcher = SALARY_NUMBER_PATTERN.matcher(cleanedSalary);
-        while (matcher.find()) {
-            double value = Double.parseDouble(matcher.group(1).replace(",", ""));
-            if (matcher.group(2) != null) {
-                value *= 1000;
+        List<BigDecimal> amounts = JobFieldParser.parseSalaryAmounts(listedSalary);
+        if (amounts.isEmpty()) {
+            return new JobSalary(null, null, Currency.UNKNOWN, PayPeriod.UNKNOWN, listedSalary);
+        }
+        BigDecimal maximum = amounts.size() > 1 ? amounts.getLast() : null;
+        return new JobSalary(amounts.getFirst(), maximum, Currency.USD, PayPeriod.UNKNOWN, "");
+    }
+
+    private Instant resolvePostedDate(JSONObject job) {
+        for (String field : List.of("updated", "date", "created")) {
+            var postedDate = JobFieldParser.parsePostedDate(job.optString(field));
+            if (postedDate.isPresent()) {
+                return postedDate.get();
             }
-            salaryParts.add(formatMoney(value));
         }
-
-        if (salaryParts.isEmpty()) {
-            return cleanedSalary;
-        }
-        if (salaryParts.size() == 1) {
-            return salaryParts.get(0);
-        }
-        return salaryParts.get(0) + " - " + salaryParts.get(salaryParts.size() - 1);
-    }
-
-    private String formatMoney(double value) {
-        NumberFormat currencyFormat = NumberFormat.getCurrencyInstance(Locale.US);
-        currencyFormat.setMaximumFractionDigits(0);
-        return currencyFormat.format(Math.round(value));
-    }
-
-    private String resolvePostedDate(JSONObject job) {
-        String updated = clean(job.optString("updated", ""));
-        if (!updated.isEmpty()) {
-            return updated;
-        }
-
-        String date = clean(job.optString("date", ""));
-        if (!date.isEmpty()) {
-            return date;
-        }
-
-        return clean(job.optString("created", ""));
+        return null;
     }
 
     private String clean(String value) {
