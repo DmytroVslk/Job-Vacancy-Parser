@@ -21,6 +21,8 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import domain.JobPosting;
+import domain.JobPosting.Seniority;
+import domain.JobPosting.WorkType;
 import domain.JobSalary;
 import domain.JobSalary.Currency;
 import domain.JobSalary.PayPeriod;
@@ -159,8 +161,8 @@ public class JoobleJobProvider implements JobProvider {
             resolvePostedDate(job),
             cleanDescription(job.optString("snippet", "")),
             "", // category
-            "", // seniority
-            "", // workType
+            Seniority.UNKNOWN,
+            WorkType.UNKNOWN,
             normalizeEmploymentType(type),
             normalizeEmploymentSchedule(type),
             false,

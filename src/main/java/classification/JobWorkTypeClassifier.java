@@ -4,47 +4,48 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 import domain.JobPosting;
+import domain.JobPosting.WorkType;
 
 public class JobWorkTypeClassifier {
 
     private static final WorkTypeRule[] TITLE_RULES = {
-            new WorkTypeRule("hybrid", "\\bhybrid\\b"),
-            new WorkTypeRule("remote", "\\b(remote|work from home|wfh)\\b"),
-            new WorkTypeRule("onsite", "\\b(on[- ]?site|in[- ]office)\\b")
+            new WorkTypeRule(WorkType.HYBRID, "\\bhybrid\\b"),
+            new WorkTypeRule(WorkType.REMOTE, "\\b(remote|work from home|wfh)\\b"),
+            new WorkTypeRule(WorkType.ONSITE, "\\b(on[- ]?site|in[- ]office)\\b")
     };
 
     private static final WorkTypeRule[] DESCRIPTION_RULES = {
-            new WorkTypeRule("hybrid", "\\b(hybrid|hybrid work|hybrid schedule|hybrid role)\\b"),
-            new WorkTypeRule("remote", "\\b(fully remote|remote work|remote role|remote position|work from home|wfh)\\b"),
-            new WorkTypeRule("onsite", "\\b(on[- ]?site role|on[- ]?site position|in[- ]office role|work on[- ]?site)\\b")
+            new WorkTypeRule(WorkType.HYBRID, "\\b(hybrid|hybrid work|hybrid schedule|hybrid role)\\b"),
+            new WorkTypeRule(WorkType.REMOTE, "\\b(fully remote|remote work|remote role|remote position|work from home|wfh)\\b"),
+            new WorkTypeRule(WorkType.ONSITE, "\\b(on[- ]?site role|on[- ]?site position|in[- ]office role|work on[- ]?site)\\b")
     };
 
-    public String classify(JobPosting job) {
-        if (job.workType() != null && !job.workType().isBlank()) {
+    public WorkType classify(JobPosting job) {
+        if (job.workType() != WorkType.UNKNOWN) {
             return job.workType();
         }
-        String titleWorkType = findMatch(job.title(), TITLE_RULES);
-        if (!titleWorkType.isEmpty()) {
+        WorkType titleWorkType = findMatch(job.title(), TITLE_RULES);
+        if (titleWorkType != WorkType.UNKNOWN) {
             return titleWorkType;
         }
         return findMatch(job.description(), DESCRIPTION_RULES);
     }
 
-    private String findMatch(String text, WorkTypeRule[] rules) {
+    private WorkType findMatch(String text, WorkTypeRule[] rules) {
         String normalizedText = text == null ? "" : text.toLowerCase(Locale.ROOT);
         for (WorkTypeRule rule : rules) {
             if (rule.pattern.matcher(normalizedText).find()) {
                 return rule.workType;
             }
         }
-        return "";
+        return WorkType.UNKNOWN;
     }
 
     private static class WorkTypeRule {
-        private final String workType;
+        private final WorkType workType;
         private final Pattern pattern;
 
-        private WorkTypeRule(String workType, String pattern) {
+        private WorkTypeRule(WorkType workType, String pattern) {
             this.workType = workType;
             this.pattern = Pattern.compile(pattern);
         }
