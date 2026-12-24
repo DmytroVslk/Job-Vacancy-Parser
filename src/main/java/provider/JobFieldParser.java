@@ -19,7 +19,7 @@ final class JobFieldParser {
     private static final Logger LOGGER = Logger.getLogger(JobFieldParser.class.getName());
 
     // Extracts salary amounts in order of appearance (supports plain numbers [60000], commas [60,000], decimals [40.50], 'k'/'K' suffixes [75.5k], and ranges [60k-80k])
-    private static final Pattern SALARY_NUMBER = Pattern.compile("(\\d[\\d,]*(?:\\.\\d+)?)\\s*([kK])?");
+    private static final Pattern SALARY_NUMBER = Pattern.compile("(\\d[\\d,]*(?:\\.\\d+)?)\\s*([kK]\\b)?");
 
     private JobFieldParser() {}
 
