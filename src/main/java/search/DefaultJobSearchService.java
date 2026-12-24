@@ -1,16 +1,9 @@
 package search;
 
 import java.math.BigDecimal;
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-import classification.JobSeniorityClassifier;
-import classification.JobTagClassifier;
-import classification.JobTechScopeClassifier;
-import classification.JobWorkTypeClassifier;
 import deduplication.ExactJobDuplicateDetector;
 import deduplication.JobDuplicateDetector;
 import domain.JobPosting;
@@ -22,10 +15,7 @@ import ranking.WeightedJobRelevanceScorer;
 public class DefaultJobSearchService {
 
     private final ExternalJobSearch externalJobSearch;
-    private final JobSeniorityClassifier seniorityClassifier = new JobSeniorityClassifier();
-    private final JobWorkTypeClassifier workTypeClassifier = new JobWorkTypeClassifier();
-    private final JobTechScopeClassifier techScopeClassifier = new JobTechScopeClassifier();
-    private final JobTagClassifier tagClassifier = new JobTagClassifier();
+    private final JobProcessor jobProcessor = new JobProcessor();
     private final JobRelevanceScorer relevanceScorer = new WeightedJobRelevanceScorer();
     private final JobDuplicateDetector duplicateDetector = new ExactJobDuplicateDetector();
 
@@ -34,45 +24,11 @@ public class DefaultJobSearchService {
     }
 
     public List<JobPosting> search(JobSearchCriteria criteria) {
-        var fetched = externalJobSearch.fetch(criteria.location(), criteria.position());
-        List<JobPosting> jobs = new ArrayList<>();
-        for (ExternalJobSearch.ProviderJobs providerJobs : fetched) {
-            for (JobPosting job : providerJobs.jobs()) {
-                if (hasTitle(job)) {
-                    JobPosting enrichedJob = classifyJob(providerJobs.source(), job);
-                    if (enrichedJob.techRelated() && matchesCriteria(enrichedJob, criteria)) {
-                        jobs.add(enrichedJob);
-                    }
-                }
-            }
-        }
-
+        var foundJobs = externalJobSearch.fetch(criteria.location(), criteria.position());
+        var jobs = jobProcessor.process(foundJobs, criteria);
         sortJobs(jobs, criteria);
         return duplicateDetector.removeDuplicates(jobs);
     }
-
-    private JobPosting classifyJob(String source, JobPosting job) {
-        String seniority = seniorityClassifier.classify(job);
-        String workType = workTypeClassifier.classify(job);
-        boolean techRelated = techScopeClassifier.isTechRelated(job);
-                        
-        JobPosting classifiedJob = job.withClassification(
-                source,
-                seniority,
-                workType,
-                techRelated,
-                List.of()
-        );
-
-        return classifiedJob.withClassification(
-                source,
-                seniority,
-                workType,
-                techRelated,
-                tagClassifier.classify(classifiedJob)
-        );
-    }
-
 
     private void sortJobs(List<JobPosting> jobs, JobSearchCriteria criteria) {
         jobs.sort((first, second) -> compareJobs(first, second, criteria));
@@ -121,97 +77,6 @@ public class DefaultJobSearchService {
 
     private BigDecimal salaryAmount(JobPosting job) {
         return job.salary() == null ? null : job.salary().maximumAmount();
-    }
-
-    private boolean hasTitle(JobPosting job) {
-        return job != null && job.title() != null && !job.title().isBlank();
-    }
-
-    private boolean matchesCriteria(JobPosting job, JobSearchCriteria criteria) {
-        return matchesPosition(job, criteria.position())
-                && matchesPartialValue(job.category(), criteria.category())
-                && matchesValue(job.seniority(), criteria.seniority())
-                && matchesValue(job.workType(), criteria.workType())
-                && matchesTag(job, criteria.tag())
-                && matchesMinimumSalary(job, criteria.minimumSalary())
-                && matchesPostedWithinDays(job, criteria.postedWithinDays());
-    }
-
-    private boolean matchesPosition(JobPosting job, String searchQuery) {
-        if (searchQuery.isEmpty()) {
-            return true;
-        }
-
-        String searchableText = normalize(job.title())
-                + " " + normalize(job.description())
-                + " " + normalize(job.category());
-
-        for (String keyword : normalize(searchQuery).split("\\s+")) {
-            if (!keyword.isBlank() && !searchableText.contains(keyword)) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private boolean matchesPartialValue(String value, String criterion) {
-        return criterion.isEmpty() || normalize(value).contains(normalize(criterion));
-    }
-
-    private boolean matchesValue(String value, String criterion) {
-        return criterion.isEmpty() || normalize(value).equals(normalize(criterion));
-    }
-
-    private boolean matchesTag(JobPosting job, String tag) {
-        if (tag.isEmpty()) {
-            return true;
-        }
-        for (String jobTag : job.tags()) {
-            if (normalize(jobTag).equals(normalize(tag))) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private boolean matchesMinimumSalary(JobPosting job, String minimumSalary) {
-        if (minimumSalary.isEmpty()) {
-            return true;
-        }
-
-        BigDecimal salaryAmount = salaryAmount(job);
-        if (salaryAmount == null) {
-            return false;
-        }
-
-        if ("available".equals(normalize(minimumSalary))) {
-            return true;
-        }
-
-        try {
-            return salaryAmount.compareTo(new BigDecimal(minimumSalary.trim())) >= 0;
-        } catch (NumberFormatException e) {
-            return true;
-        }
-    }
-
-    private boolean matchesPostedWithinDays(JobPosting job, String postedWithinDays) {
-        if (postedWithinDays.isEmpty()) {
-            return true;
-        }
-
-        Instant postedDate = job.postedDate();
-        if (postedDate == null) {
-            return false;
-        }
-
-        try {
-            int days = Integer.parseInt(postedWithinDays);
-            Instant earliestAllowedDate = Instant.now().minus(days, ChronoUnit.DAYS);
-            return !postedDate.isBefore(earliestAllowedDate);
-        } catch (NumberFormatException e) {
-            return true;
-        }
     }
 
     private String normalize(String value) {
