@@ -24,8 +24,8 @@ public class DefaultJobSearchService {
     }
 
     public List<JobPosting> search(JobSearchCriteria criteria) {
-        var fetched = externalJobSearch.fetch(criteria.location(), criteria.position());
-        var jobs = jobProcessor.process(fetched, criteria);
+        var foundJobs = externalJobSearch.fetch(criteria.location(), criteria.position());
+        var jobs = jobProcessor.process(foundJobs, criteria);
         sortJobs(jobs, criteria);
         return duplicateDetector.removeDuplicates(jobs);
     }
