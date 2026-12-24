@@ -10,14 +10,14 @@ A Java application that searches and ranks IT and tech vacancies from Adzuna, Jo
 - Relevance-first sorting - title, description, location, and optional preferences determine result order
 - Duplicate removal based on title, company, and location when those values are available
 - Source badge on each posting
-- Partial provider failure handling: successful provider results are still returned with warnings
+- Provider failure handling: successful results are returned and provider failures are logged
 - Up to 250 results each from Adzuna and Jooble, plus one page per OpenWeb Ninja source per search
 - Clean web UI with results rendered as job cards
 - Automatic browser launch on server start
 
 ## How It Works
 
-The browser sends a request to `/search`. The service collects results from the configured providers, classifies and filters IT vacancies, sorts them, and removes duplicates. If a provider fails, results from the others are returned with a warning.
+The browser sends a request to `/search`. The service collects results from the configured providers, classifies and filters IT vacancies, sorts them, and removes duplicates. Provider searches share a pool of up to five threads.
 
 ## Architecture
 
@@ -40,9 +40,9 @@ The web interface is in `src/main/resources/view/`.
 2. Implement `getJobPostings(location, position)` and translate those generic search inputs into its API request.
 3. Map API results into the common `JobPosting` fields, such as title, company, city, URL, description, category, and employment data when available.
 
-Register a new provider by passing it to `JobSearchService` together with existing providers. The service assigns the provider `source`, combines all returned postings, applies the current IT/tech scope and filters, sorts the combined result list by relevance, and removes duplicates across providers.
+Register a new provider by passing it to `DefaultJobSearchService` together with existing providers. The service assigns the provider `source`, combines all returned postings, applies the current IT/tech scope and filters, sorts the combined result list by relevance, and removes duplicates across providers.
 
-The application always configures Adzuna. It enables Jooble with `JOOBLE_API_KEY` and registers three independent instances of `OpenWebNinjaJobProvider` with `OPENWEBNINJA_API_KEY`. If one source fails while another succeeds, `/search` still returns the available jobs and includes provider warnings in the response.
+The application always configures Adzuna. It enables Jooble with `JOOBLE_API_KEY` and registers three independent instances of `OpenWebNinjaJobProvider` with `OPENWEBNINJA_API_KEY`.
 
 ## Getting Started
 
@@ -85,7 +85,7 @@ The server starts at `http://localhost:8080` by default and opens in your defaul
 2. Open the existing `.env` in the project root. Add or update `OPENWEBNINJA_API_KEY=your_key_here`, replacing `your_key_here` with the key. Keep the Adzuna and Jooble settings. Never put the real key in `.env.example` or browser code.
 3. Stop any running server with Ctrl+C. From the project root, run `mvn compile exec:java`. Look for `OpenWeb Ninja enabled: LinkedIn, Glassdoor, Indeed.` in the console. This confirms the key was loaded. The first search tests API access.
 4. Open [a sample search for Data Engineer in Chicago](http://localhost:8080/search?location=Chicago%2C%20IL&position=data%20engineer) or use the web form at [localhost:8080](http://localhost:8080) with no extra filters. Use your configured port if different. Each search makes three OpenWeb Ninja requests, one per source. The **Load More** button uses the same results.
-5. Check the console for `OpenWeb Ninja <source> returned <number> jobs.` for each source. Check `jobs[].source` and `warnings` in the JSON or the source badges and warnings in the UI. The counts in the console come before IT filtering, ranking, and deduplication, so some sources may have no visible cards.
+5. Check the console for `OpenWeb Ninja <source> returned <number> jobs.` for each source. Check `jobs[].source` in the JSON or the source badges in the UI. The counts in the console come before IT filtering, ranking, and deduplication, so some sources may have no visible cards.
 6. If the console says `disabled`, check the working directory and key name, then restart. For HTTP 401 or 403, check the key and API subscription. For HTTP 429, check [usage and limits](https://www.openwebninja.com/help/check-usage) before retrying. If one source fails, the others can still return jobs.
 
 ## Search API
@@ -135,7 +135,7 @@ Returns a standard JSON response object:
 
 Frontend code should read jobs from `response.jobs`.
 
-If one provider fails, the response can still contain results from the others and a message in `warnings`.
+The response includes jobs from providers that completed successfully. If no jobs are available, `jobs` is empty. Provider failures are logged on the server. `warnings` is an empty array retained for existing clients.
 
 Error responses use HTTP status `400` or `500` and contain a message:
 

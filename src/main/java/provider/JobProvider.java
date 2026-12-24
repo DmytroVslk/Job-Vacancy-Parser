@@ -21,7 +21,7 @@ public interface JobProvider {
      *
      * @param location required search location
      * @param position optional role keywords; blank means a broad search in the current IT/tech scope
-     * @return postings mapped to the common {@link JobPosting} model
+     * @return postings mapped to the common {@link JobPosting} model, or an empty list when there are no matches
      */
     List<JobPosting> getJobPostings(String location, String position);
 }

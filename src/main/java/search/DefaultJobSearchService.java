@@ -18,14 +18,14 @@ import classification.JobWorkTypeClassifier;
 import deduplication.ExactJobDuplicateDetector;
 import deduplication.JobDuplicateDetector;
 import domain.JobPosting;
+import provider.ExternalJobSearch;
 import provider.JobProvider;
-import provider.ProviderException;
 import ranking.JobRelevanceScorer;
 import ranking.WeightedJobRelevanceScorer;
 
-public class DefaultJobSearchService implements JobSearchService {
+public class DefaultJobSearchService {
 
-    private final JobProvider[] providers;
+    private final ExternalJobSearch externalJobSearch;
     private final JobSeniorityClassifier seniorityClassifier = new JobSeniorityClassifier();
     private final JobWorkTypeClassifier workTypeClassifier = new JobWorkTypeClassifier();
     private final JobTechScopeClassifier techScopeClassifier = new JobTechScopeClassifier();
@@ -34,60 +34,35 @@ public class DefaultJobSearchService implements JobSearchService {
     private final JobDuplicateDetector duplicateDetector = new ExactJobDuplicateDetector();
     private static final Pattern SALARY_NUMBER_PATTERN = Pattern.compile("(\\d[\\d,]*(?:\\.\\d+)?)\\s*([kK])?");
 
-    public DefaultJobSearchService(JobProvider... providers) {
-        if (providers == null || providers.length == 0) {
-            throw new IllegalArgumentException("At least one job provider is required.");
-        }
-        this.providers = providers;
+    public DefaultJobSearchService(List<JobProvider> providers) {
+        this.externalJobSearch = new ExternalJobSearch(providers);
     }
 
-    @Override
-    public JobSearchOutcome search(JobSearchCriteria criteria) {
+    public List<JobPosting> search(JobSearchCriteria criteria) {
+        var fetched = externalJobSearch.fetch(criteria.location(), criteria.position());
         List<JobPosting> jobs = new ArrayList<>();
-        List<String> warnings = new ArrayList<>();
-        int failedProviders = 0;
-
-        for(JobProvider provider : providers){
-            try{
-                jobs.addAll(searchProvider(provider, criteria));
-            } catch (RuntimeException e) {
-                failedProviders++;
-                String warning = provider.getSourceName() + " is temporarily unavailable. Showing results from other sources.";
-                warnings.add(warning);
-                System.out.println("Job provider failed: " + provider.getSourceName() + " - " + e.getMessage());
-            }
-        }
-        
-        if (failedProviders == providers.length) {
-            throw new ProviderException("All job providers failed.");
-        }
-
-        sortJobs(jobs, criteria);
-        return new JobSearchOutcome(duplicateDetector.removeDuplicates(jobs), warnings);
-    }
-
-    private List<JobPosting> searchProvider(JobProvider provider, JobSearchCriteria criteria) {
-        List<JobPosting> providerJobs = new ArrayList<>();
-
-        for(JobPosting job : provider.getJobPostings(criteria.location(), criteria.position())){
-            if(hasTitle(job)){
-                JobPosting enrichedJob = classifyJob(provider, job);
-
-                if(enrichedJob.techRelated() && matchesCriteria(enrichedJob, criteria)) {
-                    providerJobs.add(enrichedJob);
+        for (ExternalJobSearch.ProviderJobs providerJobs : fetched) {
+            for (JobPosting job : providerJobs.jobs()) {
+                if (hasTitle(job)) {
+                    JobPosting enrichedJob = classifyJob(providerJobs.source(), job);
+                    if (enrichedJob.techRelated() && matchesCriteria(enrichedJob, criteria)) {
+                        jobs.add(enrichedJob);
+                    }
                 }
             }
         }
-        return providerJobs;
+
+        sortJobs(jobs, criteria);
+        return duplicateDetector.removeDuplicates(jobs);
     }
 
-    private JobPosting classifyJob(JobProvider provider, JobPosting job) {
+    private JobPosting classifyJob(String source, JobPosting job) {
         String seniority = seniorityClassifier.classify(job);
         String workType = workTypeClassifier.classify(job);
         boolean techRelated = techScopeClassifier.isTechRelated(job);
                         
         JobPosting classifiedJob = job.withClassification(
-                provider.getSourceName(),
+                source,
                 seniority,
                 workType,
                 techRelated,
@@ -95,7 +70,7 @@ public class DefaultJobSearchService implements JobSearchService {
         );
 
         return classifiedJob.withClassification(
-                provider.getSourceName(),
+                source,
                 seniority,
                 workType,
                 techRelated,

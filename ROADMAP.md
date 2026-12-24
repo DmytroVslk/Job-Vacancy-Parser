@@ -54,7 +54,7 @@ Goal: make the backend clean, secure, understandable, and easier to maintain.
 1.3. Keep environment variable reading outside provider logic.  
 1.4. Separate HTTP handling, business logic, provider logic, parsing, and response formatting.  
 1.5. Keep `WebServer` focused on requests and responses.  
-1.6. Introduce `JobSearchService` for search business logic.  
+1.6. Introduce `DefaultJobSearchService` for search business logic.\
 1.7. Move toward clearer provider naming, such as `JobProvider` and `AdzunaJobProvider`.  
 1.8. Replace manual JSON building with `org.json` or a dedicated response mapper.  
 1.9. Return standard API responses:
@@ -136,7 +136,7 @@ Goal: make the project ready for a portfolio, GitHub, resume, or interview.
 5.9. Add a simple architecture diagram:
 
 ```text
-Frontend -> WebServer/Controller -> JobSearchService -> JobProviders -> External APIs
+Frontend -> WebServer/Controller -> DefaultJobSearchService -> JobProviders -> External APIs
 ```
 
 5.10. Clean the GitHub repository with no secrets, clear structure, useful README, and optional issues/project board.
