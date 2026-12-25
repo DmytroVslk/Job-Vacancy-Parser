@@ -4,6 +4,7 @@ import java.util.List;
 
 import deduplication.ExactJobDuplicateDetector;
 import deduplication.JobDuplicateDetector;
+import domain.JobPosting;
 import provider.ExternalJobSearch;
 import provider.JobProvider;
 import ranking.JobRanker;
@@ -20,11 +21,10 @@ public class DefaultJobSearchService {
         this.externalJobSearch = new ExternalJobSearch(providers);
     }
 
-    @Override
     public List<JobPosting> search(JobSearchCriteria criteria) {
         var foundJobs = externalJobSearch.fetch(criteria.location(), criteria.position());
         var jobs = jobProcessor.process(foundJobs, criteria);
-        sortJobs(jobs, criteria);
-        return duplicateDetector.removeDuplicates(jobs);
+        var sortedJobs = jobRanker.sort(jobs, criteria);
+        return duplicateDetector.removeDuplicates(sortedJobs);
     }
 }

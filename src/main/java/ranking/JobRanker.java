@@ -1,6 +1,7 @@
 package ranking;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -21,14 +22,20 @@ public class JobRanker {
         this.relevanceScorer = relevanceScorer;
     }
 
-    public void sort(List<JobPosting> jobs, JobSearchCriteria criteria) {
+    public List<JobPosting> sort(List<JobPosting> jobs, JobSearchCriteria criteria) {
+        var sortedJobs = new ArrayList<>(jobs);
+        sortedJobs.sort(getSortOrder(criteria));
+        return sortedJobs;
+    }
+
+    private Comparator<JobPosting> getSortOrder(JobSearchCriteria criteria) {
         // Reuse each postings score during this sort without hashing all its fields.
         var scores = new IdentityHashMap<JobPosting, Integer>();
         Function<JobPosting, Integer> calculateScore = job -> relevanceScorer.score(job, criteria);
         Comparator<JobPosting> byRelevance = Comparator.<JobPosting>comparingInt(
                 job -> scores.computeIfAbsent(job, calculateScore)).reversed();
 
-        Comparator<JobPosting> order = switch (criteria.sortOption()) {
+        return switch (criteria.sortOption()) {
             case RELEVANCE -> byRelevance;
             case NEWEST -> Comparator.comparing(JobPosting::postedDate, nullsLast(reverseOrder()))
                     .thenComparing(byRelevance);
@@ -37,7 +44,6 @@ public class JobRanker {
             case COMPANY -> Comparator.comparing(JobRanker::normalizedCompanyName)
                     .thenComparing(byRelevance);
         };
-        jobs.sort(order);
     }
 
     private static BigDecimal salaryAmount(JobPosting job) {
