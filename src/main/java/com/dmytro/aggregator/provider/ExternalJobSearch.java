@@ -9,8 +9,11 @@ import java.util.concurrent.Executors;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import org.springframework.stereotype.Component;
+
 import com.dmytro.aggregator.domain.JobPosting;
 
+@Component
 public class ExternalJobSearch {
 
     private static final Logger LOGGER = Logger.getLogger(ExternalJobSearch.class.getName());

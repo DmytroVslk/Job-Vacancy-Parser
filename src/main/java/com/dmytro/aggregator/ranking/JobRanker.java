@@ -8,12 +8,15 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.Function;
 
+import org.springframework.stereotype.Component;
+
 import com.dmytro.aggregator.domain.JobPosting;
 import com.dmytro.aggregator.search.JobSearchCriteria;
 
 import static java.util.Comparator.nullsLast;
 import static java.util.Comparator.reverseOrder;
 
+@Component
 public class JobRanker {
 
     private final JobRelevanceScorer relevanceScorer;

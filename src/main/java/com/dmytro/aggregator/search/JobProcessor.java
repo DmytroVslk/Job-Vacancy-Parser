@@ -15,9 +15,12 @@ import com.dmytro.aggregator.domain.JobPosting;
 import com.dmytro.aggregator.domain.JobPosting.JobTag;
 import com.dmytro.aggregator.domain.JobPosting.Seniority;
 import com.dmytro.aggregator.domain.JobPosting.WorkType;
+import org.springframework.stereotype.Component;
+
 import com.dmytro.aggregator.provider.ExternalJobSearch.ProviderJobs;
 
-final class JobProcessor {
+@Component
+public class JobProcessor {
 
     private final JobSeniorityClassifier seniorityClassifier = new JobSeniorityClassifier();
     private final JobWorkTypeClassifier workTypeClassifier = new JobWorkTypeClassifier();

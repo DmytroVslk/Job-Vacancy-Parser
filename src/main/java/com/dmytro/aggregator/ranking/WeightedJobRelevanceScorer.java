@@ -3,11 +3,14 @@ package com.dmytro.aggregator.ranking;
 import java.util.Locale;
 import java.util.Set;
 
+import org.springframework.stereotype.Component;
+
 import com.dmytro.aggregator.domain.JobPosting;
 import com.dmytro.aggregator.domain.JobPosting.Seniority;
 import com.dmytro.aggregator.domain.JobPosting.WorkType;
 import com.dmytro.aggregator.search.JobSearchCriteria;
 
+@Component
 public class WeightedJobRelevanceScorer implements JobRelevanceScorer {
 
     private static final Set<String> GENERAL_ROLE_WORDS = Set.of(

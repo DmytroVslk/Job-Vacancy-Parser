@@ -2,23 +2,31 @@ package com.dmytro.aggregator.search;
 
 import java.util.List;
 
-import com.dmytro.aggregator.deduplication.ExactJobDuplicateDetector;
+import org.springframework.stereotype.Service;
+
 import com.dmytro.aggregator.deduplication.JobDuplicateDetector;
 import com.dmytro.aggregator.domain.JobPosting;
 import com.dmytro.aggregator.provider.ExternalJobSearch;
-import com.dmytro.aggregator.provider.JobProvider;
 import com.dmytro.aggregator.ranking.JobRanker;
-import com.dmytro.aggregator.ranking.WeightedJobRelevanceScorer;
 
+@Service
 public class DefaultJobSearchService {
 
     private final ExternalJobSearch externalJobSearch;
-    private final JobProcessor jobProcessor = new JobProcessor();
-    private final JobRanker jobRanker = new JobRanker(new WeightedJobRelevanceScorer());
-    private final JobDuplicateDetector duplicateDetector = new ExactJobDuplicateDetector();
+    private final JobProcessor jobProcessor;
+    private final JobRanker jobRanker;
+    private final JobDuplicateDetector duplicateDetector;
 
-    public DefaultJobSearchService(List<JobProvider> providers) {
-        this.externalJobSearch = new ExternalJobSearch(providers);
+    public DefaultJobSearchService(
+            ExternalJobSearch externalJobSearch,
+            JobProcessor jobProcessor,
+            JobRanker jobRanker,
+            JobDuplicateDetector duplicateDetector
+    ) {
+        this.externalJobSearch = externalJobSearch;
+        this.jobProcessor = jobProcessor;
+        this.jobRanker = jobRanker;
+        this.duplicateDetector = duplicateDetector;
     }
 
     public List<JobPosting> search(JobSearchCriteria criteria) {
