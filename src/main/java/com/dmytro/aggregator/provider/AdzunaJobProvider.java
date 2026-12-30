@@ -17,6 +17,8 @@ import java.util.Locale;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import com.dmytro.aggregator.domain.JobPosting;
 import com.dmytro.aggregator.domain.JobPosting.Seniority;
@@ -26,6 +28,8 @@ import com.dmytro.aggregator.domain.JobSalary.Currency;
 import com.dmytro.aggregator.domain.JobSalary.PayPeriod;
 
 public class AdzunaJobProvider implements JobProvider {
+
+    private static final Logger log = LoggerFactory.getLogger(AdzunaJobProvider.class);
 
     private static final String API_BASE = "https://api.adzuna.com/v1/api/jobs/";
     private static final int MAX_PAGES = 5;
@@ -70,9 +74,7 @@ public class AdzunaJobProvider implements JobProvider {
                     urlString += "&category=" + encode(IT_CATEGORY);
                 }
 
-                System.out.println("Requesting Adzuna page " + page
-                        + " for location=" + location
-                        + ", position=" + searchQuery);
+                log.debug("Requesting Adzuna page {} for location={}, position={}", page, location, searchQuery);
 
                 URL url = URI.create(urlString).toURL();
                 HttpURLConnection conn = (HttpURLConnection) url.openConnection();
@@ -91,11 +93,11 @@ public class AdzunaJobProvider implements JobProvider {
                 JSONArray results = json.optJSONArray("results");
 
                 if (results == null || results.length() == 0) {
-                    System.out.println("No results on page " + page + ", stopping.");
+                    log.debug("No Adzuna results on page {}, stopping.", page);
                     break;
                 }
 
-                System.out.println("Found " + results.length() + " results on page " + page);
+                log.debug("Found {} Adzuna results on page {}", results.length(), page);
 
                 for (int i = 0; i < results.length(); i++) {
                     JobPosting vacancy = extractJobPosting(results.getJSONObject(i));
@@ -105,19 +107,11 @@ public class AdzunaJobProvider implements JobProvider {
                 }
             }
         } catch (SocketTimeoutException e) {
-            System.out.println("Adzuna timeout: " + e.getClass().getSimpleName());
             throw new ProviderException("Adzuna request timed out.", e);
         } catch (JSONException e) {
-            System.out.println("Adzuna JSON parsing error: " + e.getClass().getSimpleName());
             throw new ProviderException("Unable to parse Adzuna response.", e);
         } catch (IOException e) {
-            System.out.println("Adzuna network error: " + e.getClass().getSimpleName());
             throw new ProviderException("Unable to connect to Adzuna.", e);
-        } catch (ProviderException e) {
-            throw e;
-        } catch (RuntimeException e) {
-            System.out.println("Adzuna provider error: " + e.getClass().getSimpleName());
-            throw e;
         }
 
         return allVacancies;

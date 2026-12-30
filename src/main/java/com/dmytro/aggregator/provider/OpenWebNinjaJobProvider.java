@@ -19,6 +19,8 @@ import java.util.Locale;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import com.dmytro.aggregator.domain.JobPosting;
 import com.dmytro.aggregator.domain.JobPosting.Seniority;
@@ -44,6 +46,8 @@ public class OpenWebNinjaJobProvider implements JobProvider {
             this.path = path;
         }
     }
+
+    private static final Logger log = LoggerFactory.getLogger(OpenWebNinjaJobProvider.class);
 
     private static final String API_BASE = "https://api.openwebninja.com/realtime-jobs-data";
     private static final String BROAD_TECH_QUERY = "information technology";
@@ -92,7 +96,7 @@ public class OpenWebNinjaJobProvider implements JobProvider {
                     }
                 }
             }
-            System.out.println("OpenWeb Ninja " + source.label + " returned " + jobs.size() + " jobs.");
+            log.info("OpenWeb Ninja {} returned {} jobs.", source.label, jobs.size());
             return jobs;
         } catch (SocketTimeoutException exception) {
             throw new ProviderException("OpenWeb Ninja request timed out.", exception);

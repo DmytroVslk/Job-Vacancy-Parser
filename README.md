@@ -85,10 +85,10 @@ The server starts at `http://localhost:8080` by default. Open that address in yo
 
 1. Sign in to [OpenWeb Ninja](https://app.openwebninja.com/api/realtime-jobs-data), subscribe to **Real-Time Jobs Data API**, and [copy your portal API key](https://www.openwebninja.com/help/get-an-api-key).
 2. Open the existing `.env` in the project root. Add or update `OPENWEBNINJA_API_KEY=your_key_here`, replacing `your_key_here` with the key. Keep the Adzuna and Jooble settings. Never put the real key in `.env.example` or browser code.
-3. Stop any running server with Ctrl+C. From the project root, run `mvn spring-boot:run`. The key is loaded at startup, and the first search tests API access.
+3. Stop any running server with Ctrl+C. From the project root, run `mvn spring-boot:run`. Look for `Enabled job providers: [...]` in the console. LinkedIn, Glassdoor, and Indeed in that list confirm the key was loaded. The first search tests API access. 
 4. Open [a sample search for Data Engineer in Chicago](http://localhost:8080/search?location=Chicago%2C%20IL&position=data%20engineer) or use the web form at [localhost:8080](http://localhost:8080) with no extra filters. Use your configured port if different. Each search makes three OpenWeb Ninja requests, one per source. The **Load More** button uses the same results.
 5. Check the console for `OpenWeb Ninja <source> returned <number> jobs.` for each source. Check `jobs[].source` in the JSON or the source badges in the UI. The counts in the console come before IT filtering, ranking, and deduplication, so some sources may have no visible cards.
-6. If no OpenWeb Ninja lines appear, the key was not loaded: check the working directory and key name, then restart. For HTTP 401 or 403, check the key and API subscription. For HTTP 429, check [usage and limits](https://www.openwebninja.com/help/check-usage) before retrying. If one source fails, the others can still return jobs.
+6. If LinkedIn, Glassdoor, and Indeed are missing from `Enabled job providers`, the key was not loaded: check the working directory and key name, then restart. Provider failures are logged as `WARN Search failed for provider <source>` with the cause. Set `LOG_LEVEL=DEBUG` to see per-page requests from Adzuna and Jooble. For HTTP 401 or 403, check the key and API subscription. For HTTP 429, check [usage and limits](https://www.openwebninja.com/help/check-usage) before retrying. If one source fails, the others can still return jobs. 
 
 ## Search API
 

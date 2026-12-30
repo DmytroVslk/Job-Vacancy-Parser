@@ -6,9 +6,9 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import com.dmytro.aggregator.domain.JobPosting;
@@ -16,7 +16,7 @@ import com.dmytro.aggregator.domain.JobPosting;
 @Component
 public class ExternalJobSearch {
 
-    private static final Logger LOGGER = Logger.getLogger(ExternalJobSearch.class.getName());
+    private static final Logger log = LoggerFactory.getLogger(ExternalJobSearch.class);
     private static final int MAX_CONCURRENT_PROVIDER_SEARCHES = 5; //to be configurable if needed
     private static final ExecutorService EXECUTOR = Executors.newFixedThreadPool(
             MAX_CONCURRENT_PROVIDER_SEARCHES, Thread.ofPlatform().daemon().name("job-provider-", 0).factory());
@@ -25,6 +25,7 @@ public class ExternalJobSearch {
 
     public ExternalJobSearch(List<JobProvider> providers) {
         this.providers = providers;
+        log.info("Enabled job providers: {}", providers.stream().map(JobProvider::getSourceName).toList());
     }
 
     public List<ProviderJobs> fetch(String location, String position) {
@@ -52,7 +53,7 @@ public class ExternalJobSearch {
                         throw error;
                     }
                     var source = providers.get(index).getSourceName();
-                    LOGGER.log(Level.WARNING, "Search failed for provider " + source, cause);
+                    log.warn("Search failed for provider {}", source, cause);
                 }
             }
         } catch (InterruptedException e) {

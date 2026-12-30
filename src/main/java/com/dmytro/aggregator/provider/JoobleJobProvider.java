@@ -19,6 +19,8 @@ import java.util.Locale;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import com.dmytro.aggregator.domain.JobPosting;
 import com.dmytro.aggregator.domain.JobPosting.Seniority;
@@ -28,6 +30,8 @@ import com.dmytro.aggregator.domain.JobSalary.Currency;
 import com.dmytro.aggregator.domain.JobSalary.PayPeriod;
 
 public class JoobleJobProvider implements JobProvider {
+
+    private static final Logger log = LoggerFactory.getLogger(JoobleJobProvider.class);
 
     private static final String API_BASE = "https://jooble.org/api/";
     private static final String SOURCE_NAME = "Jooble";
@@ -57,9 +61,7 @@ public class JoobleJobProvider implements JobProvider {
         try {
             String keywords = resolveKeywords(position);
             for (int page = 1; page <= MAX_PAGES; page++) {
-                System.out.println("Requesting Jooble page " + page
-                        + " for location=" + location
-                        + ", keywords=" + keywords);
+                log.debug("Requesting Jooble page {} for location={}, keywords={}", page, location, keywords);
 
                 HttpURLConnection conn = openConnection();
                 writeRequest(conn, location, keywords, page);
@@ -72,11 +74,12 @@ public class JoobleJobProvider implements JobProvider {
                 JSONObject response = new JSONObject(readResponse(conn));
                 JSONArray results = response.optJSONArray("jobs");
                 if (results == null || results.length() == 0) {
-                    System.out.println("No Jooble results on page " + page + ", stopping.");
+
+                    log.debug("No Jooble results on page {}, stopping.", page);
                     break;
                 }
 
-                System.out.println("Found " + results.length() + " Jooble results on page " + page);
+                log.debug("Found {} Jooble results on page {}", results.length(), page);
                 for (int i = 0; i < results.length(); i++) {
                     allVacancies.add(extractJobPosting(results.getJSONObject(i)));
                 }
@@ -86,19 +89,11 @@ public class JoobleJobProvider implements JobProvider {
                 }
             }
         } catch (SocketTimeoutException e) {
-            System.out.println("Jooble timeout: " + e.getClass().getSimpleName());
             throw new ProviderException("Jooble request timed out.", e);
         } catch (JSONException e) {
-            System.out.println("Jooble JSON parsing error: " + e.getClass().getSimpleName());
             throw new ProviderException("Unable to parse Jooble response.", e);
         } catch (IOException e) {
-            System.out.println("Jooble network error: " + e.getClass().getSimpleName());
             throw new ProviderException("Unable to connect to Jooble.", e);
-        } catch (ProviderException e) {
-            throw e;
-        } catch (RuntimeException e) {
-            System.out.println("Jooble provider error: " + e.getClass().getSimpleName());
-            throw e;
         }
 
         return allVacancies;

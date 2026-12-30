@@ -9,14 +9,15 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 final class JobFieldParser {
 
-    private static final Logger LOGGER = Logger.getLogger(JobFieldParser.class.getName());
+    private static final Logger log = LoggerFactory.getLogger(JobFieldParser.class);
 
     // Extracts salary amounts in order of appearance (supports plain numbers [60000], commas [60,000], decimals [40.50], 'k'/'K' suffixes [75.5k], and ranges [60k-80k])
     private static final Pattern SALARY_NUMBER = Pattern.compile("(\\d[\\d,]*(?:\\.\\d+)?)\\s*([kK]\\b)?");
@@ -66,7 +67,7 @@ final class JobFieldParser {
         try {
             return Optional.of(LocalDate.parse(date).atStartOfDay(ZoneOffset.UTC).toInstant());
         } catch (DateTimeParseException ignored) {
-            LOGGER.log(Level.FINE, "Could not parse job posting date {0}", date);
+            log.debug("Could not parse job posting date {}", date);
             return Optional.empty();
         }
     }
