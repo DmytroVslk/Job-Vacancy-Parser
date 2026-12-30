@@ -19,8 +19,8 @@ lib/
 !.env.example
 
 # === Generated view output ===
-src/main/resources/view/jobPostings.html
-src/main/resources/view/backup.html
+src/main/resources/static/jobPostings.html
+src/main/resources/static/backup.html
 
 # === OS junk ===
 .DS_Store
