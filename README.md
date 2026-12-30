@@ -24,7 +24,8 @@ The browser sends a request to `/search`, which `JobSearchController` handles. T
 
 Under `src/main/java/com/dmytro/aggregator/`:
 
-- `app/` — Spring Boot entry point (`AggregatorApplication`), configuration properties (`AppConfig`), and provider bean registration (`ProviderConfig`)
+- `AggregatorApplication` — Spring Boot entry point in the root package, so component scanning and tests cover every subpackage
+- `app/` — configuration properties (`AppConfig`) and provider bean registration (`ProviderConfig`)
 - `api/` — REST controller for `/search`
 - `api/response/` — search and error response objects
 - `provider/` — job provider interface and API integrations
