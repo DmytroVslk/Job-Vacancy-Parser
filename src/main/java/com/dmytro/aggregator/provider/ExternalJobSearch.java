@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,14 +17,14 @@ import com.dmytro.aggregator.domain.JobPosting;
 public class ExternalJobSearch {
 
     private static final Logger log = LoggerFactory.getLogger(ExternalJobSearch.class);
-    private static final int MAX_CONCURRENT_PROVIDER_SEARCHES = 5; //to be configurable if needed
-    private static final ExecutorService EXECUTOR = Executors.newFixedThreadPool(
-            MAX_CONCURRENT_PROVIDER_SEARCHES, Thread.ofPlatform().daemon().name("job-provider-", 0).factory());
+    private static final long SEARCH_TIMEOUT_SECONDS = 20;
 
     private final List<JobProvider> providers;
+    private final ExecutorService executor;
 
-    public ExternalJobSearch(List<JobProvider> providers) {
+    public ExternalJobSearch(List<JobProvider> providers, ExecutorService executor) {
         this.providers = providers;
+        this.executor = executor;
         log.info("Enabled job providers: {}", providers.stream().map(JobProvider::getSourceName).toList());
     }
 
@@ -43,16 +43,21 @@ public class ExternalJobSearch {
     private List<ProviderJobs> executeSearches(List<Callable<ProviderJobs>> searches) {
         var providerJobs = new ArrayList<ProviderJobs>(searches.size());
         try {
-            var results = EXECUTOR.invokeAll(searches);
+            var results = executor.invokeAll(searches, SEARCH_TIMEOUT_SECONDS, TimeUnit.SECONDS);
             for (int index = 0; index < results.size(); index++) {
+                var source = providers.get(index).getSourceName();
+                var result = results.get(index);
+                if (result.isCancelled()) {
+                    log.warn("Search timed out for provider {} after {} s", source, SEARCH_TIMEOUT_SECONDS);
+                    continue;
+                }
                 try {
-                    providerJobs.add(results.get(index).get());
+                    providerJobs.add(result.get());
                 } catch (ExecutionException e) {
                     var cause = e.getCause();
                     if (cause instanceof Error error) {
                         throw error;
                     }
-                    var source = providers.get(index).getSourceName();
                     log.warn("Search failed for provider {}", source, cause);
                 }
             }
