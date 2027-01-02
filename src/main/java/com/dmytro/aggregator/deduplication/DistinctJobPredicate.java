@@ -23,11 +23,23 @@ public class DistinctJobPredicate implements Predicate<JobPosting> {
             return null;
         }
 
+        String city = normalizeCity(job.city());
+
+        if (city.isEmpty()) {
+            return null;
+        }
+
         return new DuplicateKey(
                 normalize(job.title()),
                 normalize(job.companyName()),
-                normalize(job.city())
+                city
         );
+    }
+
+    private String normalizeCity(String location) {
+        int commaIndex = location.indexOf(',');
+        String city = commaIndex < 0 ? location : location.substring(0, commaIndex);
+        return normalize(city);
     }
 
     private boolean isMissing(String value) {
